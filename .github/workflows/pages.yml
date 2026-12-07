@@ -1,0 +1,57 @@
+name: Build and publish Kindle board
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 21 * * *' # 05:30 Beijing time
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kindle-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install image and CJK font dependencies
+        run: |
+          python -m pip install Pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Generate latest Kindle image
+        run: python tools/generate_board.py
+      - name: Create landing page
+        run: |
+          cat > index.html <<'HTML'
+          <!doctype html>
+          <html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+          <title>Kindle Daily Board</title>
+          <body style="font-family:sans-serif;max-width:560px;margin:24px auto;padding:12px">
+          <h2>Kindle Daily Board</h2><p>最新看板图片：</p>
+          <img src="board.png" style="width:100%" alt="Kindle daily board">
+          <p><a href="board.png">打开原始 PNG</a></p></body></html>
+          HTML
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
