@@ -1,6 +1,8 @@
 name: Build and publish Kindle board
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '30 21 * * *' # 05:30 Beijing time
