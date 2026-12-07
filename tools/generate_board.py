@@ -1,78 +1,229 @@
 #!/usr/bin/env python3
-from PIL import Image, ImageDraw, ImageFont
-from datetime import datetime
+"""Build a static, no-AI Kindle daily board from public RSS and Open-Meteo."""
+from __future__ import annotations
+import html, json, re, sys, time, urllib.request, xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
-from urllib.request import urlopen
-import json, os
+from PIL import Image, ImageDraw, ImageFont
 
-W,H=1072,1448
-REG='/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc'
-BOLD='/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc'
-# Ubuntu package fonts-noto-cjk installs this path.
-if not os.path.exists(REG):
-    REG='/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'
-    BOLD='/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
-def f(sz,b=False): return ImageFont.truetype(BOLD if b else REG,sz)
-im=Image.new('1',(W,H),1); d=ImageDraw.Draw(im)
-x=58; right=W-58; y=38; black=0; gray=110
-now=datetime.now(ZoneInfo('Asia/Shanghai'))
-d.text((x,y),now.strftime('%A  ·  %d %b %Y').upper(),font=f(27,True),fill=black)
-d.text((right-205,y+2),'DAYPANE  /  01',font=f(22),fill=gray); y+=58
-d.text((x,y),'每日信息看板',font=f(54,True),fill=black); y+=76
-d.line((x,y,right,y),fill=black,width=4); y+=22
-d.text((x,y),'今日新闻  /  WORLD + AI',font=f(32,True),fill=black); y+=52
-news=[
-('以色列反对派领袖艾森科特宣布组建联盟，挑战内塔尼亚胡政府；仍待议会信任投票。','AP / Financial Times'),
-('美国军方初步调查称，霍尔木兹海峡附近一架 F-16 遭另一架美军飞机误击。','AP / BBC'),
-('美国主要交易所开始提供每个工作日 23 小时股票交易，亚洲投资者更易参与美股。','Financial Times'),
-('OpenAI 与 Anthropic 的模型发现互联网加密漏洞，相关公司加快修复并讨论安全责任。','One Turn / AP'),
-('韩国电池制造商 LG Energy Solution 遭网络攻击，多地生产受到影响。','One Turn / Bloomberg')
+ROOT = Path(__file__).resolve().parents[1]
+CFG = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
+TZ = ZoneInfo(CFG.get('timezone', 'Asia/Shanghai'))
+W, H = 1072, 1448
+FONT_REG = CFG.get('font_regular', '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc')
+FONT_BOLD = CFG.get('font_bold', '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc')
+SOURCES = [
+    ('BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml', 'world'),
+    ('The Guardian World', 'https://www.theguardian.com/world/rss', 'world'),
+    ('BBC Technology', 'https://feeds.bbci.co.uk/news/technology/rss.xml', 'tech'),
+    ('The Guardian Technology', 'https://www.theguardian.com/technology/rss', 'tech'),
 ]
-def wrap(text,font,maxw):
-    lines=[]; line=''
-    for ch in text:
-        if line and d.textlength(line+ch,font=font)>maxw:
-            lines.append(line); line=ch
-        else: line+=ch
-    if line: lines.append(line)
+AI_RE = re.compile(r'\b(ai|artificial intelligence|openai|chatgpt|claude|gemini|llm|machine learning|deep learning|robotics|nvidia|chipmaker|semiconductor)\b', re.I)
+
+
+def get(url: str, timeout: int = 20) -> bytes:
+    req = urllib.request.Request(url, headers={'User-Agent': 'KindleDailyBoard/1.0 (+https://github.com/sandy6675/kindle-daily-board)', 'Accept': '*/*'})
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return response.read(2_000_000)
+
+
+def clean(value: str) -> str:
+    value = re.sub(r'<[^>]+>', ' ', value or '')
+    value = html.unescape(value)
+    return re.sub(r'\s+', ' ', value).strip()
+
+
+def parse_date(value: str) -> datetime | None:
+    if not value:
+        return None
+    try:
+        d = parsedate_to_datetime(value)
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=timezone.utc)
+        return d.astimezone(timezone.utc)
+    except Exception:
+        try:
+            return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+        except Exception:
+            return None
+
+
+def fetch_news(now: datetime) -> tuple[list[dict], list[dict]]:
+    items: list[dict] = []
+    errors = []
+    for source, url, category in SOURCES:
+        try:
+            root = ET.fromstring(get(url))
+            for node in root.findall('.//item'):
+                title = clean(node.findtext('title', default=''))
+                desc = clean(node.findtext('description', default=''))
+                link = clean(node.findtext('link', default=''))
+                date_raw = node.findtext('pubDate', default='')
+                if not date_raw:
+                    date_raw = node.findtext('{http://purl.org/dc/elements/1.1/}date', default='')
+                published = parse_date(date_raw)
+                if not title or not link:
+                    continue
+                if published and published < now - timedelta(hours=36):
+                    continue
+                items.append({'title': title, 'summary': desc, 'link': link, 'source': source,
+                              'category': category, 'published': published.isoformat() if published else ''})
+        except Exception as exc:
+            errors.append({'source': source, 'error': str(exc)[:180]})
+    # De-duplicate across syndication feeds using normalized title tokens.
+    unique, seen = [], set()
+    for item in sorted(items, key=lambda x: x['published'], reverse=True):
+        key = re.sub(r'[^a-z0-9]+', ' ', item['title'].lower()).strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(item)
+    world = [x for x in unique if x['category'] == 'world'][:3]
+    tech = [x for x in unique if x['category'] == 'tech']
+    ai = [x for x in tech if AI_RE.search(x['title'] + ' ' + x['summary'])]
+    # The technology feed is still useful when no explicitly AI-labelled story is available.
+    if not ai:
+        ai = tech
+    selected = world[:2] + ai[:2]
+    if len(selected) < 4:
+        selected += [x for x in tech if x not in selected][:4-len(selected)]
+    return selected[:4], errors
+
+
+def fetch_weather() -> dict:
+    lat, lon = CFG['weather']['lat'], CFG['weather']['lon']
+    url = ('https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s'
+           '&current=temperature_2m,relative_humidity_2m,weather_code'
+           '&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%%2FShanghai') % (lat, lon)
+    data = json.loads(get(url).decode('utf-8'))
+    current, daily = data['current'], data['daily']
+    code = int(current['weather_code'])
+    descriptions = {0:'晴',1:'大致晴朗',2:'局部多云',3:'阴',45:'雾',48:'雾凇',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',61:'小雨',63:'中雨',65:'大雨',71:'小雪',73:'中雪',75:'大雪',80:'阵雨',81:'阵雨',82:'强阵雨',95:'雷暴',96:'雷暴伴冰雹',99:'强雷暴'}
+    return {'city': CFG['weather']['city'], 'temp': round(current['temperature_2m']),
+            'humidity': int(current['relative_humidity_2m']), 'code': code,
+            'text': descriptions.get(code, '天气'), 'low': round(daily['temperature_2m_min'][0]),
+            'high': round(daily['temperature_2m_max'][0]), 'fetchedAt': current.get('time')}
+
+
+def font(size: int, bold: bool = False):
+    path = FONT_BOLD if bold else FONT_REG
+    try:
+        return ImageFont.truetype(path, size)
+    except OSError:
+        fallback = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+        return ImageFont.truetype(fallback, size)
+
+
+def wrap(draw, text, fnt, max_width):
+    words = text.split()
+    lines, line = [], ''
+    for word in words:
+        candidate = (line + ' ' + word).strip()
+        if line and draw.textlength(candidate, font=fnt) > max_width:
+            lines.append(line)
+            line = word
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
     return lines
-for i,(headline,source) in enumerate(news,1):
-    d.text((x,y),f'{i:02d}',font=f(24,True),fill=gray)
-    lines=wrap(headline,f(28),right-x-100)
-    for j,line in enumerate(lines): d.text((x+52,y+j*36),line,font=f(28),fill=black)
-    sy=y+len(lines)*36+1
-    d.text((x+52,sy),source,font=f(20),fill=gray)
-    y=sy+34
-    d.line((x+52,y-7,right,y-7),fill=gray,width=1)
-y+=5
-d.text((x,y),'宜春天气  /  江西',font=f(31,True),fill=black); y+=47
-try:
-    url='https://api.open-meteo.com/v1/forecast?latitude=27.83333&longitude=114.4&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FShanghai&forecast_days=1'
-    wx=json.load(urlopen(url,timeout=15)); c=wx['current']; day=wx['daily']
-    temp=f"{day['temperature_2m_min'][0]:.0f}–{day['temperature_2m_max'][0]:.0f}°C"
-    detail=f"当前 {c['temperature_2m']:.1f}°C  ·  体感 {c['apparent_temperature']:.1f}°C  ·  湿度 {c['relative_humidity_2m']}%"
-    rain=f"降水概率 {day['precipitation_probability_max'][0]}%"
-except Exception:
-    temp='天气数据暂不可用'; detail=''; rain='请查看最新天气预报'
-d.text((x,y),temp,font=f(43,True),fill=black)
-d.text((x+300,y+10),detail,font=f(22),fill=gray); y+=54
-d.text((x,y),rain+'  ·  数据：Open-Meteo',font=f(20),fill=gray); y+=36
-d.line((x,y,right,y),fill=black,width=3); y+=17
-d.text((x,y),'英语 Tips  /  间隔复习',font=f(31,True),fill=black); y+=47
-tips=[
-('raise a red flag','引起警觉；提示潜在风险'),
-('be grilled over','因某事遭到严厉质询'),
-('a common refrain','反复出现、屡被重复的说法'),
-('in contrast to','与……形成对比')
-]
-for a,b in tips:
-    d.text((x,y),a,font=f(26,True),fill=black); d.text((x+345,y+2),b,font=f(22),fill=gray); y+=35
-y+=2
-d.text((x,y),'句型：The report sounds the alarm over ...',font=f(25,True),fill=black); y+=34
-d.text((x,y),'The report sounds the alarm over growing cyber risks.',font=f(21),fill=gray); y+=31
-d.text((x,y),'练习：用 raise a red flag 写一个与今日新闻相关的句子。',font=f(20),fill=black); y+=34
-d.line((x,y,right,y),fill=gray,width=1); y+=12
-d.text((x,y),f'更新：{now:%Y-%m-%d %H:%M}（北京时间）  ·  新闻为英文媒体报道摘要',font=f(17),fill=gray)
-if y+24>H: raise SystemExit(f'Layout overflow: {y+24}')
-im.save('board.png',optimize=True)
-print(f'Created board.png: {W}x{H}, {y+24}px used')
+
+
+def shorten(text: str, limit: int = 230) -> str:
+    text = re.sub(r'\s+', ' ', text).strip()
+    if len(text) > limit:
+        text = text[:limit].rsplit(' ', 1)[0].rstrip(' ,;:-') + '…'
+    return text
+
+
+def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
+    image = Image.new('L', (W, H), 255)
+    draw = ImageDraw.Draw(image)
+    margin, right = 54, W - 54
+    black, gray = 0, 105
+    # Header row: date on the left; complete weather and actual generation time on the right.
+    day = '一二三四五六日'[now.weekday()]
+    draw.text((margin, 42), f'周{day} · {now.month}.{now.day}', font=font(43, True), fill=black)
+    wx = f"{weather['city']}天气  {weather['temp']}°C  {weather['text']}"
+    draw.text((right - draw.textlength(wx, font=font(29, True)), 39), wx, font=font(29, True), fill=black)
+    wx2 = f"{weather['low']}–{weather['high']}°C  ·  湿度 {weather['humidity']}%"
+    draw.text((right - draw.textlength(wx2, font=font(25)), 83), wx2, font=font(25), fill=gray)
+    update = '更新 ' + now.strftime('%H:%M')
+    draw.text((right - draw.textlength(update, font=font(23)), 121), update, font=font(23), fill=gray)
+    draw.line((margin, 169, right, 169), fill=gray, width=2)
+
+    title = '每日信息看板'
+    draw.text(((W - draw.textlength(title, font=font(49, True))) / 2, 192), title, font=font(49, True), fill=black)
+    draw.line((margin, 270, right, 270), fill=black, width=4)
+
+    # News section: original English titles and RSS-provided lead summaries; no fabricated synthesis.
+    y = 298
+    section = '今日新闻 ／ WORLD + AI'
+    draw.text((margin, y), section, font=font(34, True), fill=black)
+    y += 61
+    if not news:
+        draw.text((margin, y), 'News feeds are temporarily unavailable.', font=font(26), fill=gray)
+        y += 52
+    for idx, item in enumerate(news):
+        source = item['source']
+        tag = 'WORLD' if item['category'] == 'world' else 'AI / TECH'
+        label = f"{tag}  ·  {source}"
+        draw.text((margin, y), label, font=font(21, True), fill=gray)
+        y += 29
+        title_lines = wrap(draw, item['title'], font(27, True), W - margin * 2)
+        for line in title_lines[:2]:
+            draw.text((margin, y), line, font=font(27, True), fill=black)
+            y += 35
+        summary = shorten(item['summary'], 205)
+        if summary:
+            summary_lines = wrap(draw, summary, font(22), W - margin * 2)
+            for line in summary_lines[:1]:
+                draw.text((margin, y), line, font=font(22), fill=gray)
+                y += 30
+        y += 14
+        if idx != len(news) - 1:
+            draw.line((margin, y, right, y), fill=190, width=1)
+            y += 13
+
+    # Deterministic daily rotation from a curated phrase bank; no API or network call.
+    draw.line((margin, y + 3, right, y + 3), fill=black, width=3)
+    y += 25
+    tips = json.loads((ROOT / 'data' / 'tips.json').read_text(encoding='utf-8'))
+    draw.text((margin, y), '英语 Tips ／ 间隔复习', font=font(34, True), fill=black)
+    y += 54
+    rotation = now.date().toordinal() * 3
+    chosen = [tips[(rotation * 3 + i) % len(tips)] for i in range(3)]
+    for item in chosen:
+        draw.text((margin, y), item['phrase'], font=font(26, True), fill=black)
+        y += 34
+        draw.text((margin + 8, y), item['meaning'], font=font(22), fill=gray)
+        y += 29
+        draw.text((margin + 8, y), 'e.g. ' + item['example'], font=font(20), fill=gray)
+        y += 34
+
+    footer = 'DAYPANE  ·  RSS 原文整理，非 AI 综合改写  ·  ' + now.strftime('%Y-%m-%d %H:%M')
+    draw.line((margin, H - 77, right, H - 77), fill=190, width=1)
+    draw.text((margin, H - 58), footer, font=font(18), fill=gray)
+    return image.convert('1', dither=Image.Dither.FLOYDSTEINBERG)
+
+
+def main():
+    now = datetime.now(timezone.utc)
+    local_now = now.astimezone(TZ)
+    weather = fetch_weather()
+    news, feed_errors = fetch_news(now)
+    image = build_image(news, weather, local_now)
+    out = ROOT / 'board.png'
+    image.save(out, format='PNG', optimize=True)
+    metadata = {'generatedAt': local_now.isoformat(), 'date': local_now.strftime('%Y-%m-%d'),
+                'timezone': str(TZ), 'image': 'board.png', 'width': W, 'height': H,
+                'weather': weather, 'newsCount': len(news), 'news': news,
+                'feedErrors': feed_errors, 'mode': 'no-ai-rss'}
+    (ROOT / 'board.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(json.dumps({'image': str(out), 'generatedAt': metadata['generatedAt'], 'weather': weather,
+                      'newsCount': len(news), 'feedErrors': feed_errors}, ensure_ascii=False, indent=2))
+
+if __name__ == '__main__':
+    main()

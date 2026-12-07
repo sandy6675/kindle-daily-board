@@ -1,0 +1,55 @@
+{
+  "generatedAt": "2026-12-07T23:33:18.736142+08:00",
+  "date": "2026-12-07",
+  "timezone": "Asia/Shanghai",
+  "image": "board.png",
+  "width": 1072,
+  "height": 1448,
+  "weather": {
+    "city": "宜春",
+    "temp": 12,
+    "humidity": 83,
+    "code": 51,
+    "text": "毛毛雨",
+    "low": 12,
+    "high": 22,
+    "fetchedAt": "2026-12-07T23:30"
+  },
+  "newsCount": 4,
+  "news": [
+    {
+      "title": "Eisenkot in talks to broaden coalition ahead of vote that would unseat Netanyahu as Israel PM",
+      "summary": "Gadi Eisenkot has been negotiating with former coalition partners of Benjamin Netanyahu for weeks.",
+      "link": "https://www.bbc.co.uk/news/articles/cmp3e89w1k08o?at_medium=RSS&at_campaign=rss",
+      "source": "BBC World",
+      "category": "world",
+      "published": "2026-12-07T15:21:07+00:00"
+    },
+    {
+      "title": "Pentagon to drop the term ‘friendly fire’ after ‘incorrect targeting’ of US fighter jet near strait of Hormuz – US politics live",
+      "summary": "Incident comes as Gulf mediators urge US Democrats not to oppose Iran war in way that allows Tehran to believe pressure is lifting Sign up for the Breaking News US email Since its founding days, the United States has been a story of growth, welcoming immigrants and expanding frontiers. But a report published last week suggested it may have reached a turning point, with a forecast that the US population is set to decline for only the second time since census records began in 1970. Researchers at the Brookings Institution and the American Enterprise Institute attributed the decline largely to Donald Trump’s policies toward legal and illegal immigration. The Brookings study found a potential drop of 340,000 to 890,000 people this year , and a further 700,000 in 2027 and 2028. The current population of the US is around 342 million. Continue reading...",
+      "link": "https://www.theguardian.com/us-news/live/2026/dec/07/chuck-schumer-jd-vance-iran-war-politics-latest-news-updates",
+      "source": "The Guardian World",
+      "category": "world",
+      "published": "2026-12-07T15:17:32+00:00"
+    },
+    {
+      "title": "AI is raising concerns over digital security: tell us how you are responding",
+      "summary": "How do you feel about the recent run of cyber-attacks and warnings? Have you changed your behaviour? Are you using low-tech alternatives? Concerns are growing about threats to the security of digital systems, amid a spate of cyber-attacks on high-profile businesses and institutions , warnings that AI is adding to the threat and fears about future vulnerabilities in encryption . Areas that are at risk include online shopping, internet banking, email privacy and corporate computer systems. Continue reading...",
+      "link": "https://www.theguardian.com/technology/2026/dec/07/ai-is-raising-concerns-over-digital-security-tell-us-how-you-are-responding",
+      "source": "The Guardian Technology",
+      "category": "tech",
+      "published": "2026-12-07T13:16:42+00:00"
+    },
+    {
+      "title": "UK business secretary rejects calls for new law to regulate AI",
+      "summary": "Jonathan Reynolds says move would put British access to cutting-edge technology being developed abroad at risk The business secretary has rejected calls for a new law to regulate artificial intelligence after a series of warnings about the pace at which the technology is developing. Jonathan Reynolds said on Sunday that enacting a new AI law would be counterproductive because it would put British access to cutting-edge technology being developed abroad at risk. Continue reading...",
+      "link": "https://www.theguardian.com/technology/2026/dec/06/business-secretary-jonathan-reynolds-rejects-calls-new-uk-law-regulate-ai",
+      "source": "The Guardian Technology",
+      "category": "tech",
+      "published": "2026-12-06T10:28:41+00:00"
+    }
+  ],
+  "feedErrors": [],
+  "mode": "no-ai-rss"
+}

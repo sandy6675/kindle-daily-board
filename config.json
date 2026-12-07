@@ -1,0 +1,10 @@
+{
+  "timezone": "Asia/Shanghai",
+  "weather": {
+    "city": "宜春",
+    "lat": 27.8043,
+    "lon": 114.383
+  },
+  "font_regular": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+  "font_bold": "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
+}
