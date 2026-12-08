@@ -164,14 +164,55 @@ def shorten(text: str, limit: int = 230) -> str:
     return text
 
 
+
+def calendar_labels(now: datetime) -> tuple[str, str]:
+    """Return Chinese lunar date and an optional major festival / solar term."""
+    from lunar_python import Solar
+    solar = Solar.fromYmd(now.year, now.month, now.day)
+    lunar = solar.getLunar()
+    lunar_date = lunar.getMonthInChinese() + '月' + lunar.getDayInChinese()
+
+    # Major traditional lunar festivals.
+    lunar_day = (lunar.getMonth(), lunar.getDay())
+    lunar_festivals = {
+        (1, 1): '春节', (1, 15): '元宵',
+        (5, 5): '端午', (7, 7): '七夕',
+        (7, 15): '中元', (8, 15): '中秋',
+        (9, 9): '重阳', (12, 8): '腊八',
+        (12, 23): '北方小年', (12, 24): '南方小年',
+    }
+    event = lunar_festivals.get(lunar_day, '')
+
+    # Gregorian public / traditional observances commonly shown on a Chinese calendar.
+    solar_festivals = {
+        (1, 1): '元旦', (2, 14): '情人节', (3, 8): '妇女节',
+        (5, 1): '劳动节', (6, 1): '儿童节', (10, 1): '国庆节',
+        (12, 25): '圣诞节',
+    }
+    event = event or solar_festivals.get((now.month, now.day), '')
+
+    # A solar term takes precedence when it falls on this exact date.
+    jieqi = lunar.getJieQi()
+    if jieqi:
+        event = jieqi
+    # Lunar New Year's Eve is the day immediately before lunar New Year's Day.
+    if lunar.getMonth() == 12 and lunar.getDay() == lunar.getMonthDayCount():
+        event = '除夕'
+    return lunar_date, event
+
+
 def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     image = Image.new('L', (W, H), 255)
     draw = ImageDraw.Draw(image)
     margin, right = 54, W - 54
     black, gray = 0, 105
-    # Header row: date on the left; complete weather and actual generation time on the right.
+    # Header row: weekday, Gregorian date, lunar date and today's festival / solar term.
     day = '一二三四五六日'[now.weekday()]
-    draw.text((margin, 42), f'周{day} · {now.month}.{now.day}', font=font(43, True), fill=black)
+    lunar_date, calendar_event = calendar_labels(now)
+    date_label = f'周{day}・{now.month}.{now.day}  {lunar_date}'
+    if calendar_event:
+        date_label += f'  {calendar_event}'
+    draw.text((margin, 47), date_label, font=font(31, True), fill=black)
     wx = f"{weather['city']}天气  {weather['temp']}°C  {weather['text']}"
     draw.text((right - draw.textlength(wx, font=font(29, True)), 39), wx, font=font(29, True), fill=black)
     wx2 = f"{weather['low']}–{weather['high']}°C  ·  湿度 {weather['humidity']}%"
@@ -180,12 +221,11 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     draw.text((right - draw.textlength(update, font=font(23)), 121), update, font=font(23), fill=gray)
     draw.line((margin, 169, right, 169), fill=gray, width=2)
 
-    title = '每日信息看板'
-    draw.text(((W - draw.textlength(title, font=font(49, True))) / 2, 192), title, font=font(49, True), fill=black)
-    draw.line((margin, 270, right, 270), fill=black, width=4)
+    # Remove the standalone board title and move the news section upward.
+    draw.line((margin, 169, right, 169), fill=black, width=4)
 
     # News section: four WORLD stories plus one AI story where available.
-    y = 298
+    y = 196
     section = '今日新闻 ／ WORLD + AI'
     draw.text((margin, y), section, font=font(34, True), fill=black)
     y += 59
