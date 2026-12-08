@@ -5,11 +5,11 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Temporary scheduler diagnostic: 11:17 Beijing time (03:17 UTC)
-    - cron: '17 3 * * *'
-    # Regular updates: 06:30 and 18:30 Beijing time (UTC+8)
-    - cron: '30 22 * * *'
-    - cron: '30 10 * * *'
+    # One-time diagnostic slot: 11:43 Beijing time (03:43 UTC)
+    - cron: '43 3 * * *'
+    # Regular updates: 06:37 and 18:37 Beijing time (UTC+8)
+    - cron: '37 22 * * *'
+    - cron: '37 10 * * *'
 
 permissions:
   contents: read
