@@ -196,7 +196,8 @@ def calendar_labels(now: datetime) -> tuple[str, str]:
     if jieqi:
         event = jieqi
     # Lunar New Year's Eve is the day immediately before lunar New Year's Day.
-    if lunar.getMonth() == 12 and lunar.getDay() == lunar.getMonthDayCount():
+    tomorrow_lunar = solar.next(1).getLunar()
+    if lunar.getMonth() == 12 and tomorrow_lunar.getMonth() == 1 and tomorrow_lunar.getDay() == 1:
         event = '除夕'
     return lunar_date, event
 
