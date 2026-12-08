@@ -270,16 +270,19 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     rotation = now.date().toordinal() * 3
     chosen = [tips[(rotation * 3 + i) % len(tips)] for i in range(len(tips))]
     bottom_limit = H - 42
-    phrase_size = 25
-    example_size = 23
     shown = 0
     for item in chosen:
+        # Reset font sizes for every entry so one long item does not shrink
+        # the typography of all following tips.
+        phrase_size = 25
+        example_size = 23
         phrase_fnt = font(phrase_size, True)
         meaning_fnt = font(phrase_size)
         example_fnt = font(example_size)
         phrase_width = draw.textlength(item['phrase'], font=phrase_fnt)
         meaning_width = draw.textlength(item['meaning'], font=meaning_fnt)
-        example_width = draw.textlength(item['example'], font=example_fnt)
+        example_text = 'e.g. ' + item['example']
+        example_width = draw.textlength(example_text, font=example_fnt)
         # Keep each entry to two physical rows by reducing font size only when
         # a long phrase/meaning pair or example would otherwise wrap.
         while phrase_width + 18 + meaning_width > W - margin * 2 and phrase_size > 18:
@@ -291,14 +294,15 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         while example_width > W - margin * 2 - 8 and example_size > 17:
             example_size -= 1
             example_fnt = font(example_size)
-            example_width = draw.textlength(item['example'], font=example_fnt)
-        block_height = 58
+            example_width = draw.textlength(example_text, font=example_fnt)
+        # Six pixels of breathing room between neighboring entries.
+        block_height = 64
         if y + block_height > bottom_limit:
             break
         draw.text((margin, y), item['phrase'], font=phrase_fnt, fill=black)
         meaning_x = margin + phrase_width + 18
         draw.text((meaning_x, y), item['meaning'], font=meaning_fnt, fill=black)
-        draw.text((margin + 8, y + 29), item['example'], font=example_fnt, fill=black)
+        draw.text((margin + 8, y + 29), example_text, font=example_fnt, fill=black)
         y += block_height
         shown += 1
 
