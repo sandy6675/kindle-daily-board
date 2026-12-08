@@ -80,16 +80,19 @@ def fetch_news(now: datetime) -> tuple[list[dict], list[dict]]:
             continue
         seen.add(key)
         unique.append(item)
-    world = [x for x in unique if x['category'] == 'world'][:3]
+    world = [x for x in unique if x['category'] == 'world']
     tech = [x for x in unique if x['category'] == 'tech']
     ai = [x for x in tech if AI_RE.search(x['title'] + ' ' + x['summary'])]
-    # The technology feed is still useful when no explicitly AI-labelled story is available.
-    if not ai:
-        ai = tech
-    selected = world[:2] + ai[:2]
-    if len(selected) < 4:
-        selected += [x for x in tech if x not in selected][:4-len(selected)]
-    return selected[:4], errors
+    # Prefer exactly four WORLD stories and one AI story. If no AI-labelled item
+    # is available, use the newest technology story as a clearly tagged fallback.
+    ai_pick = (ai or tech)[:1]
+    selected = world[:4] + ai_pick
+    # Fill any shortfall without duplicates; prefer remaining WORLD, then TECH.
+    if len(selected) < 5:
+        selected += [x for x in world[4:] + tech if x not in selected][:5-len(selected)]
+    for item in selected:
+        item['is_ai'] = bool(AI_RE.search(item['title'] + ' ' + item['summary']))
+    return selected[:5], errors
 
 
 def fetch_weather() -> dict:
@@ -158,54 +161,74 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     draw.text(((W - draw.textlength(title, font=font(49, True))) / 2, 192), title, font=font(49, True), fill=black)
     draw.line((margin, 270, right, 270), fill=black, width=4)
 
-    # News section: original English titles and RSS-provided lead summaries; no fabricated synthesis.
+    # News section: four WORLD stories plus one AI story where available.
     y = 298
     section = '今日新闻 ／ WORLD + AI'
     draw.text((margin, y), section, font=font(34, True), fill=black)
-    y += 61
+    y += 59
     if not news:
-        draw.text((margin, y), 'News feeds are temporarily unavailable.', font=font(26), fill=gray)
-        y += 52
+        draw.text((margin, y), 'News feeds are temporarily unavailable.', font=font(27), fill=black)
+        y += 42
     for idx, item in enumerate(news):
         source = item['source']
-        tag = 'WORLD' if item['category'] == 'world' else 'AI / TECH'
+        tag = 'WORLD' if item['category'] == 'world' else ('AI' if item.get('is_ai') else 'TECH')
         label = f"{tag}  ·  {source}"
-        draw.text((margin, y), label, font=font(21, True), fill=gray)
-        y += 29
-        title_lines = wrap(draw, item['title'], font(27, True), W - margin * 2)
+        draw.text((margin, y), label, font=font(20, True), fill=gray)
+        y += 25
+        title_fnt = font(27, True)
+        title_lines = wrap(draw, item['title'], title_fnt, W - margin * 2)
         for line in title_lines[:2]:
-            draw.text((margin, y), line, font=font(27, True), fill=black)
-            y += 35
-        summary = shorten(item['summary'], 205)
+            draw.text((margin, y), line, font=title_fnt, fill=black)
+            y += 34
+        summary = shorten(item['summary'], 150)
         if summary:
-            summary_lines = wrap(draw, summary, font(22), W - margin * 2)
-            for line in summary_lines[:1]:
-                draw.text((margin, y), line, font=font(22), fill=gray)
-                y += 30
-        y += 14
+            summary_fnt = font(27)
+            summary_lines = wrap(draw, summary, summary_fnt, W - margin * 2)
+            # Keep each story compact while using the same readable size as its title.
+            line = summary_lines[0]
+            if len(summary_lines) > 1:
+                line = line.rstrip(' .,:;') + '…'
+            draw.text((margin, y), line, font=summary_fnt, fill=black)
+            y += 34
+        y += 8
         if idx != len(news) - 1:
             draw.line((margin, y, right, y), fill=190, width=1)
-            y += 13
+            y += 8
 
-    # Deterministic daily rotation from a curated phrase bank; no API or network call.
-    draw.line((margin, y + 3, right, y + 3), fill=black, width=3)
-    y += 25
+    # Rotate through the phrase bank and fit as many complete entries as the
+    # remaining page height permits. Every Tips line uses the same body size.
+    draw.line((margin, y + 2, right, y + 2), fill=black, width=3)
+    y += 22
     tips = json.loads((ROOT / 'data' / 'tips.json').read_text(encoding='utf-8'))
-    draw.text((margin, y), '英语 Tips ／ 间隔复习', font=font(34, True), fill=black)
-    y += 54
+    tips_title = '英语 Tips ／ 间隔复习'
+    draw.text((margin, y), tips_title, font=font(34, True), fill=black)
+    y += 48
     rotation = now.date().toordinal() * 3
-    chosen = [tips[(rotation * 3 + i) % len(tips)] for i in range(3)]
+    chosen = [tips[(rotation * 3 + i) % len(tips)] for i in range(len(tips))]
+    body_fnt = font(26)
+    phrase_fnt = font(26, True)
+    bottom_limit = H - 42
+    shown = 0
     for item in chosen:
-        draw.text((margin, y), item['phrase'], font=font(26, True), fill=black)
-        y += 34
-        draw.text((margin + 8, y), item['meaning'], font=font(22), fill=gray)
-        y += 29
-        draw.text((margin + 8, y), 'e.g. ' + item['example'], font=font(20), fill=gray)
-        y += 34
+        phrase_lines = wrap(draw, item['phrase'], phrase_fnt, W - margin * 2)
+        meaning_lines = wrap(draw, item['meaning'], body_fnt, W - margin * 2 - 8)
+        example_lines = wrap(draw, 'e.g. ' + item['example'], body_fnt, W - margin * 2 - 8)
+        block_height = (len(phrase_lines) + len(meaning_lines) + len(example_lines)) * 32 + 10
+        if y + block_height > bottom_limit:
+            break
+        for line in phrase_lines:
+            draw.text((margin, y), line, font=phrase_fnt, fill=black)
+            y += 32
+        for line in meaning_lines:
+            draw.text((margin + 8, y), line, font=body_fnt, fill=black)
+            y += 32
+        for line in example_lines:
+            draw.text((margin + 8, y), line, font=body_fnt, fill=black)
+            y += 32
+        y += 10
+        shown += 1
 
-    footer = 'DAYPANE  ·  RSS 原文整理，非 AI 综合改写  ·  ' + now.strftime('%Y-%m-%d %H:%M')
-    draw.line((margin, H - 77, right, H - 77), fill=190, width=1)
-    draw.text((margin, H - 58), footer, font=font(18), fill=gray)
+    # No technical footer: leave a clean bottom margin for the screensaver view.
     return image.convert('1', dither=Image.Dither.FLOYDSTEINBERG)
 
 
@@ -227,3 +250,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+[exit status 0]
