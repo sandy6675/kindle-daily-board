@@ -5,6 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
+    # Temporary live test: 12:56 Beijing time (04:56 UTC), 2026-12-08
+    - cron: '56 4 8 12 *'
     # One-time diagnostic slot: 11:43 Beijing time (03:43 UTC)
     - cron: '43 3 * * *'
     # Regular updates: 06:37 and 18:37 Beijing time (UTC+8)
