@@ -259,8 +259,8 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
             draw.line((margin, y, right, y), fill=190, width=1)
             y += 8
 
-    # Rotate through the phrase bank and fit as many complete entries as the
-    # remaining page height permits. Every Tips line uses the same body size.
+    # Each Tips entry is exactly two rows: phrase + meaning, then the
+    # unchanged English example sentence.
     draw.line((margin, y + 2, right, y + 2), fill=black, width=3)
     y += 22
     tips = json.loads((ROOT / 'data' / 'tips.json').read_text(encoding='utf-8'))
@@ -269,27 +269,37 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     y += 48
     rotation = now.date().toordinal() * 3
     chosen = [tips[(rotation * 3 + i) % len(tips)] for i in range(len(tips))]
-    body_fnt = font(26)
-    phrase_fnt = font(26, True)
     bottom_limit = H - 42
+    phrase_size = 25
+    example_size = 23
     shown = 0
     for item in chosen:
-        phrase_lines = wrap(draw, item['phrase'], phrase_fnt, W - margin * 2)
-        meaning_lines = wrap(draw, item['meaning'], body_fnt, W - margin * 2 - 8)
-        example_lines = wrap(draw, 'e.g. ' + item['example'], body_fnt, W - margin * 2 - 8)
-        block_height = (len(phrase_lines) + len(meaning_lines) + len(example_lines)) * 32 + 10
+        phrase_fnt = font(phrase_size, True)
+        meaning_fnt = font(phrase_size)
+        example_fnt = font(example_size)
+        phrase_width = draw.textlength(item['phrase'], font=phrase_fnt)
+        meaning_width = draw.textlength(item['meaning'], font=meaning_fnt)
+        example_width = draw.textlength(item['example'], font=example_fnt)
+        # Keep each entry to two physical rows by reducing font size only when
+        # a long phrase/meaning pair or example would otherwise wrap.
+        while phrase_width + 18 + meaning_width > W - margin * 2 and phrase_size > 18:
+            phrase_size -= 1
+            phrase_fnt = font(phrase_size, True)
+            meaning_fnt = font(phrase_size)
+            phrase_width = draw.textlength(item['phrase'], font=phrase_fnt)
+            meaning_width = draw.textlength(item['meaning'], font=meaning_fnt)
+        while example_width > W - margin * 2 - 8 and example_size > 17:
+            example_size -= 1
+            example_fnt = font(example_size)
+            example_width = draw.textlength(item['example'], font=example_fnt)
+        block_height = 58
         if y + block_height > bottom_limit:
             break
-        for line in phrase_lines:
-            draw.text((margin, y), line, font=phrase_fnt, fill=black)
-            y += 32
-        for line in meaning_lines:
-            draw.text((margin + 8, y), line, font=body_fnt, fill=black)
-            y += 32
-        for line in example_lines:
-            draw.text((margin + 8, y), line, font=body_fnt, fill=black)
-            y += 32
-        y += 10
+        draw.text((margin, y), item['phrase'], font=phrase_fnt, fill=black)
+        meaning_x = margin + phrase_width + 18
+        draw.text((meaning_x, y), item['meaning'], font=meaning_fnt, fill=black)
+        draw.text((margin + 8, y + 29), item['example'], font=example_fnt, fill=black)
+        y += block_height
         shown += 1
 
     # No technical footer: leave a clean bottom margin for the screensaver view.
