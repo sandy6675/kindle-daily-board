@@ -1,0 +1,201 @@
+const OWNER = "sandy6675";
+const REPO = "kindle-daily-board";
+const BRANCH = "main";
+const TZ = "Asia/Shanghai";
+const MAX_BODY_BYTES = 1024 * 1024;
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "authorization, content-type",
+    },
+  });
+}
+
+function localDateString(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  return p.year + "-" + p.month + "-" + p.day;
+}
+
+function addDays(isoDate, days) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.getUTCFullYear() + "-" +
+    String(dt.getUTCMonth() + 1).padStart(2, "0") + "-" +
+    String(dt.getUTCDate()).padStart(2, "0");
+}
+
+function parseDate(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number") {
+    const ms = value < 100000000000 ? value * 1000 : value;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof value === "object") {
+    value = value.dateTime || value.iso8601 || value.value || value.timestamp || "";
+  }
+  if (typeof value !== "string") return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function dateAndTime(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  const dateText = p.year + "-" + p.month + "-" + p.day;
+  const timeText = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(date);
+  return { date: dateText, time: timeText };
+}
+
+function asArray(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === "object") {
+    if (Array.isArray(value.events)) return value.events;
+    if (Array.isArray(value.items)) return value.items;
+    if (Array.isArray(value.value)) return value.value;
+  }
+  return [];
+}
+
+function textValue(value) {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number") return String(value);
+  if (value && typeof value === "object") {
+    return String(value.title || value.name || value.value || "").trim();
+  }
+  return "";
+}
+
+function normalizeEvents(raw, calendarName, minDate, maxDate) {
+  return asArray(raw).map(item => {
+    if (!item || typeof item !== "object") return null;
+    const title = textValue(item.title || item.name || item.summary);
+    const start = parseDate(
+      item.startDate ?? item.start_date ?? item.start ?? item.date ??
+      item.startDateTime ?? item.startTime
+    );
+    if (!title || !start) return null;
+    const dt = dateAndTime(start);
+    if (dt.date < minDate || dt.date > maxDate) return null;
+    const allDay = item.isAllDay === true || item.allDay === true;
+    return {
+      date: dt.date,
+      time: allDay ? "" : dt.time,
+      title: title,
+      calendar: calendarName,
+    };
+  }).filter(Boolean);
+}
+
+function normalizeReminders(raw) {
+  return asArray(raw).map(item => {
+    if (!item || typeof item !== "object") return null;
+    const title = textValue(item.title || item.name || item.text);
+    const completed = item.isCompleted === true || item.completed === true;
+    if (!title || completed) return null;
+    return { title: title, completed: false };
+  }).filter(Boolean);
+}
+
+async function githubRequest(path, token, options = {}) {
+  const response = await fetch("https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + path, {
+    ...options,
+    headers: {
+      "authorization": "Bearer " + token,
+      "accept": "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      "content-type": "application/json",
+      "user-agent": "kindle-daily-board-cloudflare-worker",
+      ...(options.headers || {}),
+    },
+  });
+  const body = await response.text();
+  let data;
+  try { data = body ? JSON.parse(body) : {}; } catch { data = { message: body }; }
+  if (!response.ok) {
+    throw new Error("GitHub " + response.status + ": " + (data.message || "request failed"));
+  }
+  return data;
+}
+
+async function updateGithubFile(path, content, token) {
+  const current = await githubRequest(path, token, { method: "GET" });
+  const response = await githubRequest(path, token, {
+    method: "PUT",
+    body: JSON.stringify({
+      message: "Sync iPhone calendar and reminders (" + new Date().toISOString() + ")",
+      content: btoa(unescape(encodeURIComponent(content))),
+      sha: current.sha,
+      branch: BRANCH,
+    }),
+  });
+  return response.commit && response.commit.sha ? response.commit.sha : null;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS") return json({ ok: true });
+    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. POST to /sync." }, 404);
+    if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
+
+    const auth = request.headers.get("authorization") || "";
+    const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    if (!env.SYNC_SECRET || supplied !== env.SYNC_SECRET) {
+      return json({ ok: false, error: "Unauthorized." }, 401);
+    }
+    if (!env.GITHUB_TOKEN) {
+      return json({ ok: false, error: "Worker secret GITHUB_TOKEN is not configured." }, 500);
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BODY_BYTES) return json({ ok: false, error: "Payload too large." }, 413);
+
+    let payload;
+    try { payload = await request.json(); }
+    catch { return json({ ok: false, error: "Request body must be valid JSON." }, 400); }
+    if (!payload || typeof payload !== "object") {
+      return json({ ok: false, error: "JSON object required." }, 400);
+    }
+
+    const today = localDateString();
+    const lastDay = addDays(today, 9);
+    const events = [
+      ...normalizeEvents(payload.work, "Work", today, lastDay),
+      ...normalizeEvents(payload.birthdays, "Birthdays", today, lastDay),
+    ].sort((a, b) => a.date.localeCompare(b.date) ||
+      a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN"));
+
+    const reminders = normalizeReminders(payload.reminders);
+    const updatedAt = new Date().toISOString();
+    const calendarJson = JSON.stringify({ updatedAt: updatedAt, events: events }, null, 2) + "\n";
+    const remindersJson = JSON.stringify({ updatedAt: updatedAt, items: reminders }, null, 2) + "\n";
+
+    try {
+      await updateGithubFile("data/calendar.json", calendarJson, env.GITHUB_TOKEN);
+      await updateGithubFile("data/reminders.json", remindersJson, env.GITHUB_TOKEN);
+      return json({
+        ok: true,
+        updatedAt: updatedAt,
+        calendarEvents: events.length,
+        reminders: reminders.length,
+        dateRange: { from: today, through: lastDay },
+      });
+    } catch (error) {
+      return json({ ok: false, error: String(error.message || error) }, 502);
+    }
+  },
+};
