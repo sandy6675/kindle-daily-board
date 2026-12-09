@@ -202,6 +202,47 @@ def calendar_labels(now: datetime) -> tuple[str, str]:
     return lunar_date, event
 
 
+def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
+    """Load public iPhone calendar/reminder exports and keep the requested items."""
+    today = now.date()
+    end_date = today + timedelta(days=9)
+
+    def read_json(name: str, fallback: dict) -> dict:
+        try:
+            return json.loads((ROOT / 'data' / name).read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError):
+            return fallback
+
+    calendar_data = read_json('calendar.json', {'events': []})
+    reminder_data = read_json('reminders.json', {'items': []})
+
+    events = []
+    for item in calendar_data.get('events', []):
+        raw_date = item.get('date') or item.get('startDate') or ''
+        try:
+            event_date = datetime.fromisoformat(str(raw_date).replace('Z', '+00:00')).date()
+        except ValueError:
+            continue
+        if today <= event_date <= end_date:
+            events.append({
+                'date': event_date,
+                'title': clean(str(item.get('title', '')).strip()),
+                'calendar': str(item.get('calendar', '')).strip(),
+                'time': str(item.get('time', '')).strip(),
+            })
+    events = [item for item in events if item['title']]
+    events.sort(key=lambda x: (x['date'], x['time'], x['title']))
+
+    reminders = []
+    for item in reminder_data.get('items', []):
+        if item.get('completed', False):
+            continue
+        title = clean(str(item.get('title', '')).strip())
+        if title:
+            reminders.append({'title': title})
+    return events, reminders
+
+
 def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     image = Image.new('L', (W, H), 255)
     draw = ImageDraw.Draw(image)
@@ -244,20 +285,55 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         for line in title_lines[:2]:
             draw.text((margin, y), line, font=title_fnt, fill=black)
             y += 34
-        summary = shorten(item['summary'], 150)
-        if summary:
-            summary_fnt = font(27)
-            summary_lines = wrap(draw, summary, summary_fnt, W - margin * 2)
-            # Keep each story compact while using the same readable size as its title.
-            line = summary_lines[0]
-            if len(summary_lines) > 1:
-                line = line.rstrip(' .,:;') + '…'
-            draw.text((margin, y), line, font=summary_fnt, fill=black)
-            y += 34
         y += 8
         if idx != len(news) - 1:
             draw.line((margin, y, right, y), fill=190, width=1)
             y += 8
+
+    # Compact two-column iPhone lists: all incomplete reminders and
+    # calendar events from today through the next nine days.
+    events, reminders = load_board_lists(now)
+    draw.line((margin, y + 2, right, y + 2), fill=black, width=3)
+    y += 18
+    gap = 34
+    col_w = (right - margin - gap) // 2
+    left_x, right_x = margin, margin + col_w + gap
+    heading_fnt = font(29, True)
+    body_fnt = font(20)
+    small_fnt = font(17)
+    draw.text((left_x, y), '待办事项', font=heading_fnt, fill=black)
+    draw.text((right_x, y), '日程', font=heading_fnt, fill=black)
+    list_y = y + 43
+    row_gap = 5
+
+    def draw_column(items, x, width, is_calendar=False):
+        cy = list_y
+        for item in items:
+            if is_calendar:
+                date_text = item['date'].strftime('%-m.%-d')
+                if item['time']:
+                    date_text += ' ' + item['time']
+                line_text = date_text + ' ' + item['title']
+            else:
+                line_text = '☐ ' + item['title']
+            lines = wrap(draw, line_text, body_fnt, width)
+            for line in lines:
+                draw.text((x, cy), line, font=body_fnt, fill=black)
+                cy += 26
+            cy += row_gap
+        return cy
+
+    left_end = draw_column(reminders, left_x, col_w, False)
+    right_end = draw_column(events, right_x, col_w, True)
+    footer_y = max(left_end, right_end)
+    if not reminders:
+        draw.text((left_x, list_y), '暂无未完成提醒', font=small_fnt, fill=gray)
+    if not events:
+        draw.text((right_x, list_y), '未来10天暂无日程', font=small_fnt, fill=gray)
+    source_y = max(footer_y, list_y + 25) + 2
+    draw.text((left_x, source_y), '来源：iPhone 提醒事项', font=small_fnt, fill=gray)
+    draw.text((right_x, source_y), '来源：iPhone 日历', font=small_fnt, fill=gray)
+    y = source_y + 28
 
     # Each Tips entry is exactly two rows: phrase + meaning, then the
     # unchanged English example sentence.
@@ -272,6 +348,7 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     bottom_limit = H - 42
     shown = 0
     for item in chosen:
+        # Leave room for the bottom margin; list sections above take priority.
         # Reset font sizes for every entry so one long item does not shrink
         # the typography of all following tips.
         phrase_size = 25
