@@ -218,6 +218,11 @@ def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
 
     events = []
     for item in calendar_data.get('events', []):
+        calendar_name = str(item.get('calendar', '')).strip()
+        calendar_key = calendar_name.lower()
+        # Keep only the two calendars requested: Work and Birthdays.
+        if not (calendar_key.startswith('work') or 'birthday' in calendar_key or '生日' in calendar_name):
+            continue
         raw_date = item.get('date') or item.get('startDate') or ''
         try:
             event_date = datetime.fromisoformat(str(raw_date).replace('Z', '+00:00')).date()
@@ -227,7 +232,7 @@ def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
             events.append({
                 'date': event_date,
                 'title': clean(str(item.get('title', '')).strip()),
-                'calendar': str(item.get('calendar', '')).strip(),
+                'calendar': calendar_name,
                 'time': str(item.get('time', '')).strip(),
             })
     events = [item for item in events if item['title']]
