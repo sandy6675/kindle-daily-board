@@ -1,3 +1,4 @@
+import ICAL from "ical.js";
 const OWNER = "sandy6675";
 const REPO = "kindle-daily-board";
 const BRANCH = "main";
@@ -145,7 +146,93 @@ async function updateGithubFile(path, content, token) {
   return response.commit && response.commit.sha ? response.commit.sha : null;
 }
 
+
+const MAX_ICS_BYTES = 2 * 1024 * 1024;
+
+function icsDate(icalTime, fallbackTimezone) {
+  if (icalTime.isDate) return { date: icalTime.toString().slice(0, 10), time: "" };
+  const zone = icalTime.timezone || fallbackTimezone || "floating";
+  const tz = zone !== "floating" ? zone : TZ;
+  const localAsUtc = Date.UTC(icalTime.year, icalTime.month - 1, icalTime.day,
+    icalTime.hour, icalTime.minute, icalTime.second);
+  let instant = localAsUtc;
+  if (tz !== "UTC" && tz !== "Etc/UTC" && tz !== "GMT" && tz !== "Z") {
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    });
+    for (let i = 0; i < 3; i++) {
+      const p = Object.fromEntries(fmt.formatToParts(new Date(instant)).map(x => [x.type, x.value]));
+      const represented = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day),
+        Number(p.hour), Number(p.minute), Number(p.second));
+      instant += localAsUtc - represented;
+    }
+  }
+  return dateAndTime(new Date(instant));
+}
+
+async function readIcsCalendar(url, calendarName, minDate, maxDate) {
+  if (!url) throw new Error(calendarName + " ICS URL is not configured.");
+  const response = await fetch(url, {
+    headers: { "accept": "text/calendar, text/plain;q=0.9, */*;q=0.8", "user-agent": "KindleDailyBoard/1.0" },
+    redirect: "follow",
+  });
+  if (!response.ok) throw new Error(calendarName + " ICS fetch failed: HTTP " + response.status);
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength > MAX_ICS_BYTES) throw new Error(calendarName + " ICS exceeds 2 MB.");
+  const icsText = new TextDecoder("utf-8").decode(buffer);
+  if (!icsText.includes("BEGIN:VCALENDAR")) throw new Error(calendarName + " response is not a valid iCalendar feed.");
+
+  const root = new ICAL.Component(ICAL.parse(icsText));
+  const components = root.getAllSubcomponents("vevent");
+  const output = [];
+  let expanded = 0;
+
+  for (const component of components) {
+    const event = new ICAL.Event(component);
+    if (!event.summary || !event.startDate || String(component.getFirstPropertyValue("status") || "").toUpperCase() === "CANCELLED") continue;
+    const iterator = event.iterator();
+    let occurrence = iterator.next();
+    while (occurrence && expanded < 50000) {
+      expanded += 1;
+      const dt = icsDate(occurrence, event.startDate.timezone);
+      if (dt.date > maxDate) break;
+      if (dt.date >= minDate) {
+        output.push({ date: dt.date, time: dt.time, title: String(event.summary).trim(), calendar: calendarName });
+      }
+      if (!event.isRecurring()) break;
+      occurrence = iterator.next();
+    }
+    if (expanded >= 50000) throw new Error(calendarName + " recurrence expansion exceeded the safety limit.");
+  }
+  return output;
+}
+
+async function syncIcloudCalendars(env) {
+  if (!env.GITHUB_TOKEN) throw new Error("Worker secret GITHUB_TOKEN is not configured.");
+  if (!env.WORK_ICS_URL || !env.BIRTHDAYS_ICS_URL) {
+    throw new Error("Both WORK_ICS_URL and BIRTHDAYS_ICS_URL secrets must be configured.");
+  }
+  const today = localDateString();
+  const lastDay = addDays(today, 9);
+  const [work, birthdays] = await Promise.all([
+    readIcsCalendar(env.WORK_ICS_URL, "Work", today, lastDay),
+    readIcsCalendar(env.BIRTHDAYS_ICS_URL, "Birthdays", today, lastDay),
+  ]);
+  const events = [...work, ...birthdays].sort((a, b) =>
+    a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN")
+  );
+  const updatedAt = new Date().toISOString();
+  const content = JSON.stringify({ updatedAt, events }, null, 2) + "\n";
+  const commit = await updateGithubFile("data/calendar.json", content, env.GITHUB_TOKEN);
+  return { ok: true, updatedAt, calendarEvents: events.length, workEvents: work.length,
+    birthdayEvents: birthdays.length, dateRange: { from: today, through: lastDay }, commit };
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(syncIcloudCalendars(env).then(result => console.log("iCloud calendar sync:", JSON.stringify(result))).catch(error => console.error("iCloud calendar sync failed:", String(error.message || error))));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return json({ ok: true });
@@ -155,10 +242,19 @@ export default {
         ok: true,
         service: "kindle-board-sync",
         status: "healthy",
+        icalConfigured: Boolean(env.WORK_ICS_URL && env.BIRTHDAYS_ICS_URL),
         checkedAt: new Date().toISOString(),
       });
     }
-    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. Use GET /health or POST /sync." }, 404);
+    if (url.pathname === "/sync-ical") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
+      const auth = request.headers.get("authorization") || "";
+      const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!env.SYNC_SECRET || supplied !== env.SYNC_SECRET) return json({ ok: false, error: "Unauthorized." }, 401);
+      try { return json(await syncIcloudCalendars(env)); }
+      catch (error) { return json({ ok: false, error: String(error.message || error) }, 502); }
+    }
+    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. Use GET /health, POST /sync or POST /sync-ical." }, 404);
     if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
 
     const auth = request.headers.get("authorization") || "";
@@ -210,3 +306,4 @@ export default {
     }
   },
 };
+[exit status 0]
