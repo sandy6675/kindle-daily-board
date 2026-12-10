@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
   schedule:
     # Regular updates: 06:00 and 18:00 Beijing time (UTC+8)
-    - cron: '0 22 * * *'
-    - cron: '0 10 * * *'
+    - cron: '12 22 * * *'
+    - cron: '12 10 * * *'
 
 permissions:
   contents: read
