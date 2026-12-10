@@ -11,7 +11,7 @@ function json(data, status = 200) {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
       "access-control-allow-origin": "*",
-      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
       "access-control-allow-headers": "authorization, content-type",
     },
   });
@@ -149,7 +149,16 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return json({ ok: true });
-    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. POST to /sync." }, 404);
+    if (url.pathname === "/health") {
+      if (request.method !== "GET") return json({ ok: false, error: "GET required." }, 405);
+      return json({
+        ok: true,
+        service: "kindle-board-sync",
+        status: "healthy",
+        checkedAt: new Date().toISOString(),
+      });
+    }
+    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. Use GET /health or POST /sync." }, 404);
     if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
 
     const auth = request.headers.get("authorization") || "";
@@ -161,11 +170,13 @@ export default {
       return json({ ok: false, error: "Worker secret GITHUB_TOKEN is not configured." }, 500);
     }
 
-    const declaredLength = Number(request.headers.get("content-length") || 0);
-    if (declaredLength > MAX_BODY_BYTES) return json({ ok: false, error: "Payload too large." }, 413);
+    const bodyBytes = await request.arrayBuffer();
+    if (bodyBytes.byteLength > MAX_BODY_BYTES) {
+      return json({ ok: false, error: "Payload too large." }, 413);
+    }
 
     let payload;
-    try { payload = await request.json(); }
+    try { payload = JSON.parse(new TextDecoder().decode(bodyBytes)); }
     catch { return json({ ok: false, error: "Request body must be valid JSON." }, 400); }
     if (!payload || typeof payload !== "object") {
       return json({ ok: false, error: "JSON object required." }, 400);
