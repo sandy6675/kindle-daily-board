@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Regular updates: 06:37 and 18:37 Beijing time (UTC+8)
+    # Regular updates: 06:00 and 18:00 Beijing time (UTC+8)
     - cron: '0 22 * * *'
     - cron: '0 10 * * *'
 
