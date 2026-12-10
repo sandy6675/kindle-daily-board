@@ -118,7 +118,7 @@ def fetch_news(now: datetime) -> tuple[list[dict], list[dict]]:
     return selected[:5], errors
 
 
-def fetch_weather() -> dict:
+def _fetch_weather_live() -> dict:
     lat, lon = CFG['weather']['lat'], CFG['weather']['lon']
     url = ('https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s'
            '&current=temperature_2m,relative_humidity_2m,weather_code'
@@ -131,6 +131,41 @@ def fetch_weather() -> dict:
             'humidity': int(current['relative_humidity_2m']), 'code': code,
             'text': descriptions.get(code, '天气'), 'low': round(daily['temperature_2m_min'][0]),
             'high': round(daily['temperature_2m_max'][0]), 'fetchedAt': current.get('time')}
+
+
+def fetch_weather() -> dict:
+    """Retry transient weather failures, then reuse the last published weather."""
+    errors = []
+    for attempt, delay in enumerate((0, 2, 5), start=1):
+        if delay:
+            time.sleep(delay)
+        try:
+            weather = _fetch_weather_live()
+            weather['stale'] = False
+            return weather
+        except Exception as exc:
+            errors.append(f'attempt {attempt}: {type(exc).__name__}: {exc}')
+            print(f'Weather request failed ({errors[-1]})', file=sys.stderr)
+
+    # GitHub Pages retains the last successfully deployed board.json. Reuse
+    # only its weather object so a temporary upstream 5xx does not block the
+    # entire image build and deployment.
+    previous_url = 'https://sandy6675.github.io/kindle-daily-board/board.json'
+    try:
+        previous = json.loads(get(previous_url, timeout=12).decode('utf-8'))
+        weather = previous.get('weather')
+        required = ('city', 'temp', 'humidity', 'text', 'low', 'high')
+        if isinstance(weather, dict) and all(key in weather for key in required):
+            weather = dict(weather)
+            weather['stale'] = True
+            weather['fallbackNote'] = 'Live weather unavailable; reused last published reading.'
+            print('Using last published weather because the live weather service failed.', file=sys.stderr)
+            return weather
+    except Exception as exc:
+        errors.append(f'previous published weather: {type(exc).__name__}: {exc}')
+
+    raise RuntimeError('Live weather failed after retries and no previously published weather was available: '
+                       + ' | '.join(errors))
 
 
 def font(size: int, bold: bool = False):
