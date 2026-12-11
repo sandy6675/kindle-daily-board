@@ -173,12 +173,17 @@ function icsDate(icalTime, fallbackTimezone) {
 
 async function readIcsCalendar(url, calendarName, minDate, maxDate) {
   if (!url) throw new Error(calendarName + " ICS URL is not configured.");
-  const fetchUrl = url.replace(/^webcal:\/\//i, "https://").replace(/^webcals:\/\//i, "https://");
-  const response = await fetch(fetchUrl, {
-    headers: { "accept": "text/calendar, text/plain;q=0.9, */*;q=0.8", "user-agent": "KindleDailyBoard/1.0" },
-    redirect: "follow",
-  });
-  if (!response.ok) throw new Error(calendarName + " ICS fetch failed: HTTP " + response.status);
+  let fetchUrl = String(url).trim().replace(/^webcals?:\/\//i, "https://");
+  const requestHeaders = { "accept": "text/calendar, text/plain;q=0.9, */*;q=0.8", "user-agent": "KindleDailyBoard/1.0" };
+  let response;
+  for (let redirects = 0; redirects <= 5; redirects++) {
+    response = await fetch(fetchUrl, { headers: requestHeaders, redirect: "manual" });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    if (!location) break;
+    fetchUrl = new URL(location, fetchUrl).href.replace(/^webcals?:\/\//i, "https://");
+  }
+  if (!response || !response.ok) throw new Error(calendarName + " ICS fetch failed: HTTP " + (response ? response.status : "no response"));
   const buffer = await response.arrayBuffer();
   if (buffer.byteLength > MAX_ICS_BYTES) throw new Error(calendarName + " ICS exceeds 2 MB.");
   const icsText = new TextDecoder("utf-8").decode(buffer);
