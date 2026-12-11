@@ -402,9 +402,9 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     def cohort(d):
         return [tips[(2 * d + i) % len(tips)] for i in range(2)]
     chosen = [('新学', item) for item in cohort(day_no)]
-    for gap, label in [(1, '复习·昨天'), (3, '复习·3天前'),
-                       (7, '复习·7天前'), (15, '复习·15天前'),
-                       (30, '复习·30天前')]:
+    for gap, label in [(1, '昨天'), (3, '3天前'),
+                       (7, '7天前'), (15, '15天前'),
+                       (30, '30天前')]:
         chosen += [(label, item) for item in cohort(day_no - gap)]
     bottom_limit = H - 42
     shown = 0
@@ -423,13 +423,13 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         example_width = draw.textlength(example_text, font=example_fnt)
         # Keep each entry to two physical rows by reducing font size only when
         # a long phrase/meaning pair or example would otherwise wrap.
-        while phrase_width + 18 + meaning_width > W - margin * 2 - 140 and phrase_size > 18:
+        while phrase_width + 18 + meaning_width > W - margin * 2 - 98 and phrase_size > 18:
             phrase_size -= 1
             phrase_fnt = font(phrase_size, True)
             meaning_fnt = font(phrase_size)
             phrase_width = draw.textlength(item['phrase'], font=phrase_fnt)
             meaning_width = draw.textlength(item['meaning'], font=meaning_fnt)
-        while example_width > W - margin * 2 - 148 and example_size > 17:
+        while example_width > W - margin * 2 - 106 and example_size > 17:
             example_size -= 1
             example_fnt = font(example_size)
             example_width = draw.textlength(example_text, font=example_fnt)
@@ -437,7 +437,7 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         block_height = 64
         if y + block_height > bottom_limit:
             break
-        tag_w = 124
+        tag_w = 82
         draw.rectangle((margin, y + 3, margin + tag_w, y + 33), outline=black, width=2)
         tag_fnt = font(19)
         tw = draw.textlength(tag, font=tag_fnt)
