@@ -148,7 +148,7 @@ async function updateGithubFile(path, content, token) {
 
 async function readGithubJson(path, token) {
   const file = await githubRequest(path, token, { method: "GET" });
-  const binary = atob(file.content.replace(/\\s/g, ""));
+  const binary = atob(file.content.replace(/\s/g, ""));
   const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
   return JSON.parse(new TextDecoder("utf-8").decode(bytes));
 }
