@@ -210,14 +210,16 @@ async function readIcsCalendar(url, calendarName, minDate, maxDate) {
 
 async function syncIcloudCalendars(env) {
   if (!env.GITHUB_TOKEN) throw new Error("Worker secret GITHUB_TOKEN is not configured.");
-  if (!env.WORK_ICS_URL || !env.BIRTHDAYS_ICS_URL) {
-    throw new Error("Both WORK_ICS_URL and BIRTHDAYS_ICS_URL secrets must be configured.");
+  if (!env.WORK_ICS_URL) {
+    throw new Error("WORK_ICS_URL secret is not configured.");
   }
   const today = localDateString();
   const lastDay = addDays(today, 9);
   const [work, birthdays] = await Promise.all([
     readIcsCalendar(env.WORK_ICS_URL, "Work", today, lastDay),
-    readIcsCalendar(env.BIRTHDAYS_ICS_URL, "Birthdays", today, lastDay),
+    env.BIRTHDAYS_ICS_URL
+      ? readIcsCalendar(env.BIRTHDAYS_ICS_URL, "Birthdays", today, lastDay)
+      : Promise.resolve([]),
   ]);
   const events = [...work, ...birthdays].sort((a, b) =>
     a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN")
@@ -242,7 +244,9 @@ export default {
         ok: true,
         service: "kindle-board-sync",
         status: "healthy",
-        icalConfigured: Boolean(env.WORK_ICS_URL && env.BIRTHDAYS_ICS_URL),
+        icalConfigured: Boolean(env.WORK_ICS_URL),
+        workIcalConfigured: Boolean(env.WORK_ICS_URL),
+        birthdaysIcalConfigured: Boolean(env.BIRTHDAYS_ICS_URL),
         checkedAt: new Date().toISOString(),
       });
     }
