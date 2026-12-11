@@ -173,7 +173,8 @@ function icsDate(icalTime, fallbackTimezone) {
 
 async function readIcsCalendar(url, calendarName, minDate, maxDate) {
   if (!url) throw new Error(calendarName + " ICS URL is not configured.");
-  const response = await fetch(url, {
+  const fetchUrl = url.replace(/^webcal:\/\//i, "https://").replace(/^webcals:\/\//i, "https://");
+  const response = await fetch(fetchUrl, {
     headers: { "accept": "text/calendar, text/plain;q=0.9, */*;q=0.8", "user-agent": "KindleDailyBoard/1.0" },
     redirect: "follow",
   });
