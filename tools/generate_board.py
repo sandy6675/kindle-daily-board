@@ -355,11 +355,22 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
                     date_text += ' ' + item['time']
                 line_text = date_text + ' ' + item['title']
             else:
-                line_text = '☐ ' + item['title']
-            lines = wrap(draw, line_text, body_fnt, width)
-            for line in lines:
-                draw.text((x, cy), line, font=body_fnt, fill=black)
-                cy += 26
+                line_text = item['title']
+            if is_calendar:
+                lines = wrap(draw, line_text, body_fnt, width)
+                for line in lines:
+                    draw.text((x, cy), line, font=body_fnt, fill=black)
+                    cy += 26
+            else:
+                # Draw an empty checkbox by hand: the ☐ glyph renders
+                # with a cross in the board font, looking checked.
+                box = 16
+                draw.rectangle((x, cy + 4, x + box, cy + 4 + box),
+                               outline=black, width=2)
+                lines = wrap(draw, line_text, body_fnt, width - box - 10)
+                for line in lines:
+                    draw.text((x + box + 10, cy), line, font=body_fnt, fill=black)
+                    cy += 26
             cy += row_gap
         return cy
 
