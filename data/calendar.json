@@ -1,11 +1,17 @@
 {
-  "updatedAt": "2026-12-11T09:55:10.806Z",
+  "updatedAt": "2026-12-11T13:49:49.591Z",
   "events": [
     {
       "date": "2026-12-15",
       "time": "",
       "title": "熊猫小酒馆到期",
       "calendar": "Work"
+    },
+    {
+      "date": "2026-12-18",
+      "time": "",
+      "title": "海锋 生日（50岁）",
+      "calendar": "Birthdays"
     }
   ]
 }
