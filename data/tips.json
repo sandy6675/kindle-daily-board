@@ -1,14 +1,302 @@
 [
-  {"phrase":"raise concerns about", "meaning":"引发对……的担忧", "example":"The decision has raised concerns about public safety."},
-  {"phrase":"come under pressure", "meaning":"承受压力；受到施压", "example":"The government has come under pressure to act."},
-  {"phrase":"rule out", "meaning":"排除……的可能性", "example":"Officials have not ruled out further measures."},
-  {"phrase":"spark debate", "meaning":"引发争论", "example":"The proposal has sparked debate over privacy."},
-  {"phrase":"a growing number of", "meaning":"越来越多的……", "example":"A growing number of countries are reviewing the policy."},
-  {"phrase":"be linked to", "meaning":"与……有关联", "example":"The incident has been linked to a wider investigation."},
-  {"phrase":"face mounting criticism", "meaning":"面临越来越多的批评", "example":"The company is facing mounting criticism over its response."},
-  {"phrase":"in the wake of", "meaning":"在……之后；随着……发生", "example":"New rules were introduced in the wake of the scandal."},
-  {"phrase":"draw attention to", "meaning":"使人关注……", "example":"The report draws attention to a growing problem."},
-  {"phrase":"fall short of", "meaning":"未达到；不符合", "example":"The measures fell short of what campaigners had demanded."},
-  {"phrase":"be expected to", "meaning":"预计会；有望", "example":"The talks are expected to continue next week."},
-  {"phrase":"amid growing concerns", "meaning":"在担忧不断加剧之际", "example":"The move comes amid growing concerns over costs."}
+ {
+  "phrase": "by the way",
+  "meaning": "顺便说一下",
+  "example": "By the way, have you seen my keys anywhere?"
+ },
+ {
+  "phrase": "make sure",
+  "meaning": "确保；确认",
+  "example": "Make sure you lock the door before you leave."
+ },
+ {
+  "phrase": "as soon as possible",
+  "meaning": "尽快",
+  "example": "Please send me the file as soon as possible."
+ },
+ {
+  "phrase": "take care of",
+  "meaning": "照顾；处理",
+  "example": "Can you take care of the kids tonight?"
+ },
+ {
+  "phrase": "in charge of",
+  "meaning": "负责",
+  "example": "She is in charge of the whole team now."
+ },
+ {
+  "phrase": "look forward to",
+  "meaning": "期待",
+  "example": "I look forward to seeing you again soon."
+ },
+ {
+  "phrase": "get along with",
+  "meaning": "与……相处融洽",
+  "example": "He gets along well with his coworkers."
+ },
+ {
+  "phrase": "run out of",
+  "meaning": "用完；耗尽",
+  "example": "We have run out of milk again."
+ },
+ {
+  "phrase": "pick up",
+  "meaning": "接（人）；捡起",
+  "example": "I will pick you up at the station at six."
+ },
+ {
+  "phrase": "drop off",
+  "meaning": "送（人）到某处",
+  "example": "Could you drop me off near the office?"
+ },
+ {
+  "phrase": "on time",
+  "meaning": "准时",
+  "example": "The train arrived on time this morning."
+ },
+ {
+  "phrase": "in a hurry",
+  "meaning": "匆忙",
+  "example": "Sorry, I am in a hurry to catch the bus."
+ },
+ {
+  "phrase": "take a break",
+  "meaning": "休息一下",
+  "example": "Let us take a break and have some tea."
+ },
+ {
+  "phrase": "keep in touch",
+  "meaning": "保持联系",
+  "example": "Keep in touch and let me know how you are."
+ },
+ {
+  "phrase": "find out",
+  "meaning": "弄清楚；发现",
+  "example": "I need to find out what time the shop closes."
+ },
+ {
+  "phrase": "come up with",
+  "meaning": "想出（主意）",
+  "example": "She came up with a great idea for the trip."
+ },
+ {
+  "phrase": "deal with",
+  "meaning": "处理；应付",
+  "example": "I have to deal with a lot of emails today."
+ },
+ {
+  "phrase": "depend on",
+  "meaning": "取决于；依靠",
+  "example": "It depends on the weather tomorrow."
+ },
+ {
+  "phrase": "instead of",
+  "meaning": "代替；而不是",
+  "example": "Let us walk instead of taking a taxi."
+ },
+ {
+  "phrase": "at least",
+  "meaning": "至少",
+  "example": "It will take at least an hour to get there."
+ },
+ {
+  "phrase": "at most",
+  "meaning": "至多；最多",
+  "example": "The repair will cost at most two hundred yuan."
+ },
+ {
+  "phrase": "more or less",
+  "meaning": "差不多；或多或少",
+  "example": "The work is more or less finished now."
+ },
+ {
+  "phrase": "so far",
+  "meaning": "到目前为止",
+  "example": "So far, everything is going very well."
+ },
+ {
+  "phrase": "in fact",
+  "meaning": "事实上；其实",
+  "example": "In fact, he speaks English quite well."
+ },
+ {
+  "phrase": "for example",
+  "meaning": "例如",
+  "example": "Many fruits, for example apples, are cheap here."
+ },
+ {
+  "phrase": "in general",
+  "meaning": "总的来说",
+  "example": "In general, people here are very friendly."
+ },
+ {
+  "phrase": "on the other hand",
+  "meaning": "另一方面",
+  "example": "On the other hand, it might rain later."
+ },
+ {
+  "phrase": "as a result",
+  "meaning": "结果；因此",
+  "example": "He missed the bus and, as a result, was late."
+ },
+ {
+  "phrase": "in addition",
+  "meaning": "此外；另外",
+  "example": "In addition, we need to buy some rice."
+ },
+ {
+  "phrase": "in the end",
+  "meaning": "最后；终于",
+  "example": "In the end, we decided to stay home."
+ },
+ {
+  "phrase": "at first",
+  "meaning": "起初；一开始",
+  "example": "At first I did not understand, but now I do."
+ },
+ {
+  "phrase": "right away",
+  "meaning": "立刻；马上",
+  "example": "I will call him back right away."
+ },
+ {
+  "phrase": "all of a sudden",
+  "meaning": "突然",
+  "example": "All of a sudden, the lights went out."
+ },
+ {
+  "phrase": "once in a while",
+  "meaning": "偶尔",
+  "example": "We eat out once in a while on weekends."
+ },
+ {
+  "phrase": "from time to time",
+  "meaning": "不时；偶尔",
+  "example": "He visits his parents from time to time."
+ },
+ {
+  "phrase": "day by day",
+  "meaning": "一天天；逐渐",
+  "example": "Her English is getting better day by day."
+ },
+ {
+  "phrase": "little by little",
+  "meaning": "一点一点地",
+  "example": "Little by little, the city is changing."
+ },
+ {
+  "phrase": "over and over",
+  "meaning": "一遍又一遍",
+  "example": "He read the letter over and over again."
+ },
+ {
+  "phrase": "in other words",
+  "meaning": "换句话说",
+  "example": "In other words, we need more time."
+ },
+ {
+  "phrase": "in short",
+  "meaning": "简而言之",
+  "example": "In short, the plan worked very well."
+ },
+ {
+  "phrase": "to be honest",
+  "meaning": "说实话",
+  "example": "To be honest, I do not like spicy food."
+ },
+ {
+  "phrase": "as far as I know",
+  "meaning": "据我所知",
+  "example": "As far as I know, the meeting is at three."
+ },
+ {
+  "phrase": "in my opinion",
+  "meaning": "在我看来",
+  "example": "In my opinion, this is the best choice."
+ },
+ {
+  "phrase": "no wonder",
+  "meaning": "难怪",
+  "example": "No wonder he is tired; he worked all night."
+ },
+ {
+  "phrase": "of course",
+  "meaning": "当然",
+  "example": "Of course you can borrow my umbrella."
+ },
+ {
+  "phrase": "not at all",
+  "meaning": "一点也不；不用谢",
+  "example": "Thank you so much. Not at all."
+ },
+ {
+  "phrase": "never mind",
+  "meaning": "没关系；算了",
+  "example": "Never mind, we can do it tomorrow."
+ },
+ {
+  "phrase": "take it easy",
+  "meaning": "放轻松；别紧张",
+  "example": "Take it easy, there is no need to rush."
+ },
+ {
+  "phrase": "cheer up",
+  "meaning": "振作起来",
+  "example": "Cheer up, things will get better soon."
+ },
+ {
+  "phrase": "good luck",
+  "meaning": "祝好运",
+  "example": "Good luck with your exam tomorrow."
+ },
+ {
+  "phrase": "have a good time",
+  "meaning": "玩得开心",
+  "example": "Have a good time at the party tonight."
+ },
+ {
+  "phrase": "help yourself",
+  "meaning": "请自便；随便吃",
+  "example": "Help yourself to some fruit on the table."
+ },
+ {
+  "phrase": "after you",
+  "meaning": "您先请",
+  "example": "After you, please go ahead first."
+ },
+ {
+  "phrase": "excuse me",
+  "meaning": "打扰一下；借过",
+  "example": "Excuse me, could you tell me the way to the bank?"
+ },
+ {
+  "phrase": "I am afraid",
+  "meaning": "恐怕（委婉）",
+  "example": "I am afraid I cannot come tomorrow."
+ },
+ {
+  "phrase": "I would rather",
+  "meaning": "我宁愿",
+  "example": "I would rather stay home than go out in the rain."
+ },
+ {
+  "phrase": "feel like",
+  "meaning": "想要；觉得想",
+  "example": "I feel like having a cup of coffee."
+ },
+ {
+  "phrase": "used to",
+  "meaning": "过去常常",
+  "example": "He used to live in Guangzhou years ago."
+ },
+ {
+  "phrase": "be about to",
+  "meaning": "正要；即将",
+  "example": "We are about to leave for the airport."
+ },
+ {
+  "phrase": "had better",
+  "meaning": "最好（做某事）",
+  "example": "You had better take an umbrella with you."
+ }
 ]

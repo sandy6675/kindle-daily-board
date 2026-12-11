@@ -339,8 +339,8 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     col_w = (right - margin - gap) // 2
     left_x, right_x = margin, margin + col_w + gap
     heading_fnt = font(29, True)
-    body_fnt = font(20)
-    small_fnt = font(17)
+    body_fnt = font(25)
+    small_fnt = font(20)
     draw.text((left_x, y), '待办事项', font=heading_fnt, fill=black)
     draw.text((right_x, y), '日程', font=heading_fnt, fill=black)
     list_y = y + 43
@@ -360,17 +360,17 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
                 lines = wrap(draw, line_text, body_fnt, width)
                 for line in lines:
                     draw.text((x, cy), line, font=body_fnt, fill=black)
-                    cy += 26
+                    cy += 34
             else:
                 # Draw an empty checkbox by hand: the ☐ glyph renders
                 # with a cross in the board font, looking checked.
-                box = 16
-                draw.rectangle((x, cy + 4, x + box, cy + 4 + box),
+                box = 18
+                draw.rectangle((x, cy + 5, x + box, cy + 5 + box),
                                outline=black, width=2)
                 lines = wrap(draw, line_text, body_fnt, width - box - 10)
                 for line in lines:
                     draw.text((x + box + 10, cy), line, font=body_fnt, fill=black)
-                    cy += 26
+                    cy += 34
             cy += row_gap
         return cy
 
@@ -393,11 +393,22 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     tips_title = '英语 Tips ／ 间隔复习'
     draw.text((margin, y), tips_title, font=font(34, True), fill=black)
     y += 48
-    rotation = now.date().toordinal() * 3
-    chosen = [tips[(rotation * 3 + i) % len(tips)] for i in range(len(tips))]
+    # Spaced repetition (forgetting curve): 2 new phrases a day, then the
+    # same phrases return after 1, 3, 7, 15 and 30 days. Selection is
+    # deterministic from the date, so morning/evening boards agree.
+    from datetime import date as _date
+    epoch = _date(2026, 12, 12)
+    day_no = (now.date() - epoch).days
+    def cohort(d):
+        return [tips[(2 * d + i) % len(tips)] for i in range(2)]
+    chosen = [('新学', item) for item in cohort(day_no)]
+    for gap, label in [(1, '复习·昨天'), (3, '复习·3天前'),
+                       (7, '复习·7天前'), (15, '复习·15天前'),
+                       (30, '复习·30天前')]:
+        chosen += [(label, item) for item in cohort(day_no - gap)]
     bottom_limit = H - 42
     shown = 0
-    for item in chosen:
+    for tag, item in chosen:
         # Leave room for the bottom margin; list sections above take priority.
         # Reset font sizes for every entry so one long item does not shrink
         # the typography of all following tips.
@@ -412,13 +423,13 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         example_width = draw.textlength(example_text, font=example_fnt)
         # Keep each entry to two physical rows by reducing font size only when
         # a long phrase/meaning pair or example would otherwise wrap.
-        while phrase_width + 18 + meaning_width > W - margin * 2 and phrase_size > 18:
+        while phrase_width + 18 + meaning_width > W - margin * 2 - 140 and phrase_size > 18:
             phrase_size -= 1
             phrase_fnt = font(phrase_size, True)
             meaning_fnt = font(phrase_size)
             phrase_width = draw.textlength(item['phrase'], font=phrase_fnt)
             meaning_width = draw.textlength(item['meaning'], font=meaning_fnt)
-        while example_width > W - margin * 2 - 8 and example_size > 17:
+        while example_width > W - margin * 2 - 148 and example_size > 17:
             example_size -= 1
             example_fnt = font(example_size)
             example_width = draw.textlength(example_text, font=example_fnt)
@@ -426,10 +437,16 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         block_height = 64
         if y + block_height > bottom_limit:
             break
-        draw.text((margin, y), item['phrase'], font=phrase_fnt, fill=black)
-        meaning_x = margin + phrase_width + 18
+        tag_w = 124
+        draw.rectangle((margin, y + 3, margin + tag_w, y + 33), outline=black, width=2)
+        tag_fnt = font(19)
+        tw = draw.textlength(tag, font=tag_fnt)
+        draw.text((margin + (tag_w - tw) / 2, y + 5), tag, font=tag_fnt, fill=black)
+        text_x = margin + tag_w + 16
+        draw.text((text_x, y), item['phrase'], font=phrase_fnt, fill=black)
+        meaning_x = text_x + phrase_width + 18
         draw.text((meaning_x, y), item['meaning'], font=meaning_fnt, fill=black)
-        draw.text((margin + 8, y + 29), example_text, font=example_fnt, fill=black)
+        draw.text((text_x + 8, y + 31), example_text, font=example_fnt, fill=black)
         y += block_height
         shown += 1
 
