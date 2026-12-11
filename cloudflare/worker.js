@@ -103,12 +103,78 @@ function normalizeEvents(raw, calendarName, minDate, maxDate) {
 
 function normalizeReminders(raw) {
   return asArray(raw).map(item => {
+    if (typeof item === "string") {
+      const title = item.trim();
+      return title ? { title: title, completed: false } : null;
+    }
     if (!item || typeof item !== "object") return null;
     const title = textValue(item.title || item.name || item.text);
     const completed = item.isCompleted === true || item.completed === true;
     if (!title || completed) return null;
     return { title: title, completed: false };
   }).filter(Boolean);
+}
+
+// Birthdays live in the BIRTHDAYS_LIST Worker secret, one per line:
+//   姓名,MM-DD        e.g. 张三,03-15
+//   姓名,YYYY-MM-DD   e.g. 李四,1990-03-15  (year optional, used for age)
+// The list itself never goes into the public repo; only birthdays falling
+// in the next 10 days are written to data/calendar.json for the board.
+function birthdayEventsFromList(env, today, lastDay) {
+  const raw = String(env.BIRTHDAYS_LIST || "");
+  const events = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const text = line.trim();
+    if (!text || text.startsWith("#")) continue;
+    const match = text.match(/^(.+?)[,，\s]+(?:(\d{4})-)?(\d{1,2})-(\d{1,2})$/);
+    if (!match) continue;
+    const name = match[1].trim();
+    const birthYear = match[2] ? Number(match[2]) : null;
+    const month = Number(match[3]);
+    const day = Number(match[4]);
+    if (!name || month < 1 || month > 12 || day < 1 || day > 31) continue;
+    const thisYear = Number(today.slice(0, 4));
+    for (const year of [thisYear, thisYear + 1]) {
+      const date = year + "-" + String(month).padStart(2, "0") + "-" +
+        String(day).padStart(2, "0");
+      if (date < today || date > lastDay) continue;
+      const age = birthYear ? year - birthYear : null;
+      events.push({
+        date: date,
+        time: "",
+        title: name + " 生日" + (age && age > 0 ? "（" + age + "岁）" : ""),
+        calendar: "Birthdays",
+      });
+    }
+  }
+  return events;
+}
+
+// Keep stored Work events exactly as they are. Re-parsing their
+// "YYYY-MM-DD" date through Date() turned all-day events into 08:00.
+function preservedWorkEvents(existingCalendar, today, lastDay) {
+  const events = existingCalendar && Array.isArray(existingCalendar.events)
+    ? existingCalendar.events : [];
+  return events.filter(item =>
+    item && item.calendar === "Work" && typeof item.date === "string" &&
+    item.date >= today && item.date <= lastDay && item.title
+  ).map(item => ({
+    date: item.date,
+    time: typeof item.time === "string" ? item.time : "",
+    title: String(item.title),
+    calendar: "Work",
+  }));
+}
+
+function mergeEvents(...groups) {
+  const seen = new Set();
+  return groups.flat().filter(event => {
+    const key = event.date + "|" + event.time + "|" + event.title;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).sort((a, b) => a.date.localeCompare(b.date) ||
+    a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN"));
 }
 
 async function githubRequest(path, token, options = {}) {
@@ -234,14 +300,14 @@ async function syncIcloudCalendars(env) {
       ? readIcsCalendar(env.BIRTHDAYS_ICS_URL, "Birthdays", today, lastDay)
       : Promise.resolve([]),
   ]);
-  const events = [...work, ...birthdays].sort((a, b) =>
-    a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN")
-  );
+  const listedBirthdays = birthdayEventsFromList(env, today, lastDay);
+  const events = mergeEvents(work, birthdays, listedBirthdays);
   const updatedAt = new Date().toISOString();
   const content = JSON.stringify({ updatedAt, events }, null, 2) + "\n";
   const commit = await updateGithubFile("data/calendar.json", content, env.GITHUB_TOKEN);
   return { ok: true, updatedAt, calendarEvents: events.length, workEvents: work.length,
-    birthdayEvents: birthdays.length, dateRange: { from: today, through: lastDay }, commit };
+    birthdayEvents: birthdays.length + listedBirthdays.length,
+    dateRange: { from: today, through: lastDay }, commit };
 }
 
 export default {
@@ -260,6 +326,8 @@ export default {
         icalConfigured: Boolean(env.WORK_ICS_URL),
         workIcalConfigured: Boolean(env.WORK_ICS_URL),
         birthdaysIcalConfigured: Boolean(env.BIRTHDAYS_ICS_URL),
+        birthdaysListConfigured: Boolean(env.BIRTHDAYS_LIST),
+        remindersTextEndpoint: true,
         checkedAt: new Date().toISOString(),
       });
     }
@@ -271,7 +339,69 @@ export default {
       try { return json(await syncIcloudCalendars(env)); }
       catch (error) { return json({ ok: false, error: String(error.message || error) }, 502); }
     }
-    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. Use GET /health, POST /sync or POST /sync-ical." }, 404);
+    if (url.pathname === "/reminders") {
+      // Simplest possible Shortcut payload: plain text, one reminder
+      // title per line. JSON {"reminders": [...]} is also accepted.
+      if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
+      const auth = request.headers.get("authorization") || "";
+      const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!env.SYNC_SECRET || supplied !== env.SYNC_SECRET) {
+        return json({ ok: false, error: "Unauthorized." }, 401);
+      }
+      if (!env.GITHUB_TOKEN) {
+        return json({ ok: false, error: "Worker secret GITHUB_TOKEN is not configured." }, 500);
+      }
+      const bodyBytes = await request.arrayBuffer();
+      if (bodyBytes.byteLength > MAX_BODY_BYTES) {
+        return json({ ok: false, error: "Payload too large." }, 413);
+      }
+      const bodyText = new TextDecoder().decode(bodyBytes);
+      let reminders;
+      try {
+        const parsed = JSON.parse(bodyText);
+        reminders = normalizeReminders(
+          Array.isArray(parsed) ? parsed : (parsed.reminders ?? parsed.text ?? ""));
+        if (typeof (parsed && parsed.text) === "string") {
+          reminders = normalizeReminders(parsed.text.split(/\r?\n/));
+        }
+      } catch {
+        reminders = normalizeReminders(bodyText.split(/\r?\n/));
+      }
+      const today = localDateString();
+      const lastDay = addDays(today, 9);
+      let existingCalendar = { events: [] };
+      try {
+        existingCalendar = await readGithubJson("data/calendar.json", env.GITHUB_TOKEN);
+      } catch (error) {
+        return json({ ok: false, error: "Could not preserve existing Work calendar: " + String(error.message || error) }, 502);
+      }
+      const events = mergeEvents(
+        preservedWorkEvents(existingCalendar, today, lastDay),
+        (Array.isArray(existingCalendar.events) ? existingCalendar.events : [])
+          .filter(item => item && item.calendar === "Birthdays" &&
+            typeof item.date === "string" && item.date >= today && item.date <= lastDay),
+        birthdayEventsFromList(env, today, lastDay),
+      );
+      const updatedAt = new Date().toISOString();
+      try {
+        await updateGithubFile("data/calendar.json",
+          JSON.stringify({ updatedAt: updatedAt, events: events }, null, 2) + "\n",
+          env.GITHUB_TOKEN);
+        await updateGithubFile("data/reminders.json",
+          JSON.stringify({ updatedAt: updatedAt, items: reminders }, null, 2) + "\n",
+          env.GITHUB_TOKEN);
+        return json({
+          ok: true,
+          updatedAt: updatedAt,
+          calendarEvents: events.length,
+          reminders: reminders.length,
+          dateRange: { from: today, through: lastDay },
+        });
+      } catch (error) {
+        return json({ ok: false, error: String(error.message || error) }, 502);
+      }
+    }
+    if (url.pathname !== "/sync") return json({ ok: false, error: "Not found. Use GET /health, POST /reminders, POST /sync or POST /sync-ical." }, 404);
     if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
 
     const auth = request.headers.get("authorization") || "";
@@ -303,13 +433,11 @@ export default {
     } catch (error) {
       return json({ ok: false, error: "Could not preserve existing Work calendar: " + String(error.message || error) }, 502);
     }
-    const workEvents = (Array.isArray(existingCalendar.events) ? existingCalendar.events : [])
-      .filter(item => item && item.calendar === "Work");
-    const events = [
-      ...normalizeEvents(workEvents, "Work", today, lastDay),
-      ...normalizeEvents(payload.birthdays, "Birthdays", today, lastDay),
-    ].sort((a, b) => a.date.localeCompare(b.date) ||
-      a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN"));
+    const events = mergeEvents(
+      preservedWorkEvents(existingCalendar, today, lastDay),
+      normalizeEvents(payload.birthdays, "Birthdays", today, lastDay),
+      birthdayEventsFromList(env, today, lastDay),
+    );
 
     const reminders = normalizeReminders(payload.reminders);
     const updatedAt = new Date().toISOString();
