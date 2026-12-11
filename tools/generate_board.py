@@ -370,10 +370,9 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         draw.text((left_x, list_y), '暂无未完成提醒', font=small_fnt, fill=gray)
     if not events:
         draw.text((right_x, list_y), '未来10天暂无日程', font=small_fnt, fill=gray)
-    source_y = max(footer_y, list_y + 25) + 2
-    draw.text((left_x, source_y), '来源：iPhone 提醒事项', font=small_fnt, fill=gray)
-    draw.text((right_x, source_y), '来源：iPhone 日历', font=small_fnt, fill=gray)
-    y = source_y + 28
+    # Source labels intentionally omitted to keep the two list sections clean.
+    # Start the Tips section immediately after the taller list column.
+    y = max(footer_y, list_y + 25) + 2
 
     # Each Tips entry is exactly two rows: phrase + meaning, then the
     # unchanged English example sentence.
