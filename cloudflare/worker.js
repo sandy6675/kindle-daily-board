@@ -146,6 +146,13 @@ async function updateGithubFile(path, content, token) {
   return response.commit && response.commit.sha ? response.commit.sha : null;
 }
 
+async function readGithubJson(path, token) {
+  const file = await githubRequest(path, token, { method: "GET" });
+  const binary = atob(file.content.replace(/\\s/g, ""));
+  const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+  return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+}
+
 
 const MAX_ICS_BYTES = 2 * 1024 * 1024;
 
@@ -290,8 +297,16 @@ export default {
 
     const today = localDateString();
     const lastDay = addDays(today, 9);
+    let existingCalendar = { events: [] };
+    try {
+      existingCalendar = await readGithubJson("data/calendar.json", env.GITHUB_TOKEN);
+    } catch (error) {
+      return json({ ok: false, error: "Could not preserve existing Work calendar: " + String(error.message || error) }, 502);
+    }
+    const workEvents = (Array.isArray(existingCalendar.events) ? existingCalendar.events : [])
+      .filter(item => item && item.calendar === "Work");
     const events = [
-      ...normalizeEvents(payload.work, "Work", today, lastDay),
+      ...normalizeEvents(workEvents, "Work", today, lastDay),
       ...normalizeEvents(payload.birthdays, "Birthdays", today, lastDay),
     ].sort((a, b) => a.date.localeCompare(b.date) ||
       a.time.localeCompare(b.time) || a.title.localeCompare(b.title, "zh-CN"));
