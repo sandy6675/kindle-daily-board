@@ -272,6 +272,19 @@ def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
     events = [item for item in events if item['title']]
     events.sort(key=lambda x: (x['date'], x['time'], x['title']))
 
+    # Repeating events (same title + time, e.g. a daily all-day reminder)
+    # show only their nearest occurrence in the 10-day window, so a
+    # long-term daily item stays visible without filling the column.
+    seen = set()
+    deduped = []
+    for e in events:
+        key = (e['calendar'].lower(), e['title'], e['time'])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(e)
+    events = deduped
+
     work = [e for e in events if e['calendar'].lower().startswith('work')]
     birthdays = [e for e in events if e not in work]
     return work, birthdays
@@ -324,8 +337,9 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
             draw.line((margin, y, right, y), fill=190, width=1)
             y += 8
 
-    # Two columns: Work schedule (left) and birthdays (right),
-    # today through the next nine days. Reminders were dropped 2026-12-12.
+    # Work schedule and birthdays merged into one chronological list,
+    # split evenly across two columns (Huang, 2026-12-13).
+    # Reminders were dropped 2026-12-12.
     events, birthdays = load_board_lists(now)
     draw.line((margin, y + 2, right, y + 2), fill=black, width=3)
     y += 18
@@ -335,7 +349,7 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     body_fnt = font(25)
     small_fnt = font(20)
     # No column headings (Huang, 2026-12-12): content starts right
-    # under the divider; left = schedule, right = birthdays.
+    # under the divider.
     list_y = y
     row_gap = 5
 
@@ -352,13 +366,14 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
             cy += row_gap
         return cy
 
-    left_end = draw_column(events, left_x, col_w)
-    right_end = draw_column(birthdays, right_x, col_w)
+    combined = sorted(events + birthdays,
+                        key=lambda x: (x['date'], x['time'], x['title']))
+    half = (len(combined) + 1) // 2
+    left_end = draw_column(combined[:half], left_x, col_w)
+    right_end = draw_column(combined[half:], right_x, col_w)
     footer_y = max(left_end, right_end)
-    if not events:
+    if not combined:
         draw.text((left_x, list_y), '未来10天暂无日程', font=small_fnt, fill=gray)
-    if not birthdays:
-        draw.text((right_x, list_y), '未来10天暂无生日', font=small_fnt, fill=gray)
     # Source labels intentionally omitted to keep the two list sections clean.
     # Start the Tips section immediately after the taller list column.
     y = max(footer_y, list_y + 25) + 2
