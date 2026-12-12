@@ -7738,8 +7738,7 @@ async function syncIcloudReminders(env) {
     if (href) todoLists.push({ url: new URL(href, base).href, name: nameMatch ? nameMatch[1].trim() : "" });
   }
   if (!todoLists.length) throw new Error("No VTODO reminder lists found in iCloud CalDAV.");
-  const preferred = todoLists.filter((l) => /提醒事项|reminders/i.test(l.name));
-  const lists = preferred.length ? preferred : todoLists;
+  const lists = todoLists;
   const query = '<?xml version="1.0" encoding="utf-8"?><C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:prop><D:getetag/><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO"><C:prop-filter name="COMPLETED"><C:is-not-defined/></C:prop-filter></C:comp-filter></C:comp-filter></C:filter></C:calendar-query>';
   const titles = [];
   const debug = { at: (/* @__PURE__ */ new Date()).toISOString(), allLists: todoLists.map((l) => l.name), queried: [] };

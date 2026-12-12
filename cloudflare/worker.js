@@ -365,9 +365,9 @@ async function syncIcloudReminders(env) {
     if (href) todoLists.push({ url: new URL(href, base).href, name: nameMatch ? nameMatch[1].trim() : "" });
   }
   if (!todoLists.length) throw new Error("No VTODO reminder lists found in iCloud CalDAV.");
-  // Prefer the default list (提醒事项 / Reminders) when present.
-  const preferred = todoLists.filter(l => /提醒事项|reminders/i.test(l.name));
-  const lists = preferred.length ? preferred : todoLists;
+  // Query every VTODO list: iCloud's default list may not be the one
+  // named Reminders (2026-12-12 debug: "Reminders ⚠️" was empty).
+  const lists = todoLists;
   // 4. Query incomplete VTODOs from each list
   const query = '<?xml version="1.0" encoding="utf-8"?>' +
     '<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">' +
