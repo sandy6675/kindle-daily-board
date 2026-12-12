@@ -332,12 +332,11 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     gap = 34
     col_w = (right - margin - gap) // 2
     left_x, right_x = margin, margin + col_w + gap
-    heading_fnt = font(29, True)
     body_fnt = font(25)
     small_fnt = font(20)
-    draw.text((left_x, y), '日程', font=heading_fnt, fill=black)
-    draw.text((right_x, y), '生日', font=heading_fnt, fill=black)
-    list_y = y + 43
+    # No column headings (Huang, 2026-12-12): content starts right
+    # under the divider; left = schedule, right = birthdays.
+    list_y = y
     row_gap = 5
 
     def draw_column(items, x, width):
