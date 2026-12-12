@@ -1,5 +1,60 @@
 [
  {
+  "phrase": "come under fire",
+  "meaning": "遭到抨击；受到攻击",
+  "example": "The minister came under fire over the handling of the crisis."
+ },
+ {
+  "phrase": "crack down on",
+  "meaning": "严厉打击；镇压",
+  "example": "Police have promised to crack down on illegal parking."
+ },
+ {
+  "phrase": "step up",
+  "meaning": "加强；加大（力度）",
+  "example": "The army has stepped up patrols along the border."
+ },
+ {
+  "phrase": "bring about",
+  "meaning": "导致；促成（变化）",
+  "example": "The reforms brought about major changes in the industry."
+ },
+ {
+  "phrase": "take over",
+  "meaning": "接管；接手；占据",
+  "example": "A new manager will take over the department next week."
+ },
+ {
+  "phrase": "break out",
+  "meaning": "爆发（战争/火灾/疾病）",
+  "example": "Fighting broke out between the two groups overnight."
+ },
+ {
+  "phrase": "carry out",
+  "meaning": "执行；实施；进行",
+  "example": "The survey was carried out over a period of six months."
+ },
+ {
+  "phrase": "call for",
+  "meaning": "呼吁；要求；需要",
+  "example": "The report calls for urgent action on climate change."
+ },
+ {
+  "phrase": "set out",
+  "meaning": "阐明；出发；着手",
+  "example": "The document sets out the government's plans in detail."
+ },
+ {
+  "phrase": "hold talks",
+  "meaning": "举行会谈",
+  "example": "The two leaders held talks behind closed doors."
+ },
+ {
+  "phrase": "reach a deal",
+  "meaning": "达成协议",
+  "example": "The unions finally reached a deal with the company."
+ },
+ {
   "phrase": "come into force",
   "meaning": "生效；开始实施",
   "example": "The new law will come into force next month."
@@ -15,29 +70,9 @@
   "example": "He pleaded not guilty to all the charges."
  },
  {
-  "phrase": "rate hike",
-  "meaning": "加息",
-  "example": "Markets expect another rate hike this year."
- },
- {
-  "phrase": "amid",
-  "meaning": "在……背景下",
-  "example": "Stocks fell amid growing fears of a recession."
- },
- {
-  "phrase": "reportedly",
-  "meaning": "据报道",
-  "example": "The talks have reportedly made good progress."
- },
- {
-  "phrase": "evacuate",
-  "meaning": "疏散；撤离",
-  "example": "Residents were told to evacuate the area."
- },
- {
-  "phrase": "collapse",
-  "meaning": "倒塌；崩溃",
-  "example": "The bridge collapsed after days of heavy rain."
+  "phrase": "be charged with",
+  "meaning": "被控犯有",
+  "example": "She has been charged with fraud and theft."
  },
  {
   "phrase": "raise concerns about",
@@ -50,253 +85,218 @@
   "example": "Officials have not ruled out further measures."
  },
  {
-  "phrase": "spark",
-  "meaning": "引发；触发",
-  "example": "The announcement sparked protests across the country."
- },
- {
   "phrase": "accuse of",
   "meaning": "指控……犯有",
   "example": "He was accused of taking bribes from contractors."
  },
  {
-  "phrase": "be charged with",
-  "meaning": "被控犯有",
-  "example": "She has been charged with fraud and theft."
+  "phrase": "spark",
+  "meaning": "引发；触发",
+  "example": "The announcement sparked protests across the country."
  },
  {
-  "phrase": "consent",
-  "meaning": "同意；许可",
-  "example": "Patients must give consent before the operation."
+  "phrase": "trigger",
+  "meaning": "引发；触发（连锁反应）",
+  "example": "The remarks triggered a wave of criticism online."
  },
  {
-  "phrase": "coverage",
-  "meaning": "报道；覆盖范围",
-  "example": "The story received wide coverage in the media."
+  "phrase": "prompt",
+  "meaning": "促使；激起",
+  "example": "The findings prompted the company to recall the product."
  },
  {
-  "phrase": "strike",
-  "meaning": "罢工；袭击",
-  "example": "Workers went on strike over low pay."
+  "phrase": "urge",
+  "meaning": "敦促；力劝",
+  "example": "Doctors urge people to get vaccinated before winter."
  },
  {
-  "phrase": "survivor",
-  "meaning": "幸存者",
-  "example": "Rescuers pulled three survivors from the rubble."
+  "phrase": "vow to",
+  "meaning": "发誓要；决心",
+  "example": "The president vowed to bring those responsible to justice."
  },
  {
-  "phrase": "emerge",
-  "meaning": "出现；浮现",
-  "example": "New details have emerged about the attack."
+  "phrase": "pledge to",
+  "meaning": "承诺；保证",
+  "example": "The company pledged to cut emissions by half."
  },
  {
-  "phrase": "turn against",
-  "meaning": "转而反对",
-  "example": "Voters have turned against the ruling party."
+  "phrase": "blame for",
+  "meaning": "把……归咎于",
+  "example": "Residents blame the council for the flooding."
  },
  {
-  "phrase": "point to",
-  "meaning": "表明；指向",
-  "example": "The evidence points to a deliberate attack."
- },
- {
-  "phrase": "sweep through",
-  "meaning": "席卷；迅速蔓延",
-  "example": "Fire swept through the forest overnight."
- },
- {
-  "phrase": "go rogue",
-  "meaning": "失控；擅自行动",
-  "example": "The unit went rogue and ignored orders."
- },
- {
-  "phrase": "further escalation",
-  "meaning": "进一步升级",
-  "example": "Both sides warned against further escalation."
- },
- {
-  "phrase": "ceasefire",
-  "meaning": "停火",
-  "example": "A ceasefire was agreed after weeks of fighting."
- },
- {
-  "phrase": "broker a deal",
-  "meaning": "促成协议",
-  "example": "Qatar helped broker a deal between the two sides."
- },
- {
-  "phrase": "flatly reject",
-  "meaning": "断然拒绝",
-  "example": "He flatly rejected the proposal as unfair."
+  "phrase": "warn of",
+  "meaning": "警告可能发生",
+  "example": "Experts warn of further price rises this year."
  },
  {
   "phrase": "face charges",
   "meaning": "面临指控",
-  "example": "The former minister faces charges of corruption."
+  "example": "Three men face charges over the attack."
  },
  {
-  "phrase": "be sentenced to",
-  "meaning": "被判处",
-  "example": "He was sentenced to ten years in prison."
+  "phrase": "stand trial",
+  "meaning": "受审；出庭受审",
+  "example": "He will stand trial later this year."
  },
  {
-  "phrase": "appeal",
-  "meaning": "上诉；呼吁",
-  "example": "She plans to appeal against the verdict."
+  "phrase": "take to the streets",
+  "meaning": "走上街头（抗议）",
+  "example": "Thousands took to the streets to demand change."
  },
  {
-  "phrase": "verdict",
-  "meaning": "裁决；判决",
-  "example": "The jury reached a verdict after two days."
+  "phrase": "clash with",
+  "meaning": "与……冲突",
+  "example": "Protesters clashed with police outside parliament."
  },
  {
-  "phrase": "trial",
-  "meaning": "审判；庭审",
-  "example": "The trial is expected to last three months."
+  "phrase": "seize",
+  "meaning": "夺取；查获；抓住",
+  "example": "Troops seized control of the airport at dawn."
  },
  {
-  "phrase": "witness",
-  "meaning": "目击者；证人",
-  "example": "A witness described hearing a loud explosion."
+  "phrase": "oust",
+  "meaning": "罢免；驱逐（掌权者）",
+  "example": "The board voted to oust the chief executive."
  },
  {
-  "phrase": "investigation",
-  "meaning": "调查",
-  "example": "Police have launched an investigation into the fire."
+  "phrase": "back down",
+  "meaning": "让步；退缩",
+  "example": "The government refused to back down despite the pressure."
  },
  {
-  "phrase": "allegedly",
-  "meaning": "据称",
-  "example": "He allegedly took money from the company."
+  "phrase": "give in",
+  "meaning": "屈服；让步",
+  "example": "After weeks of talks, the union finally gave in."
  },
  {
-  "phrase": "claim responsibility",
-  "meaning": "宣称负责",
-  "example": "No group has claimed responsibility for the attack."
+  "phrase": "run out of",
+  "meaning": "用完；耗尽",
+  "example": "The hospital is running out of essential supplies."
  },
  {
-  "phrase": "casualties",
-  "meaning": "伤亡人数",
-  "example": "There were no reports of casualties in the blast."
+  "phrase": "cut off",
+  "meaning": "切断（供应/联系）",
+  "example": "The village was cut off by floodwater for days."
  },
  {
-  "phrase": "injured",
-  "meaning": "受伤的",
-  "example": "At least twenty people were injured in the crash."
+  "phrase": "shut down",
+  "meaning": "关闭；停业；使停转",
+  "example": "The factory was shut down after safety inspections."
  },
  {
-  "phrase": "rescue",
-  "meaning": "救援；营救",
-  "example": "Rescue teams worked through the night to find survivors."
+  "phrase": "set up",
+  "meaning": "设立；建立；安排",
+  "example": "A special committee was set up to investigate."
  },
  {
-  "phrase": "flooded",
-  "meaning": "被淹没的",
-  "example": "Many homes were flooded after the river burst its banks."
+  "phrase": "scale back",
+  "meaning": "缩减；削减规模",
+  "example": "The company plans to scale back its operations abroad."
  },
  {
-  "phrase": "drought",
-  "meaning": "干旱",
-  "example": "The drought has destroyed crops across the region."
+  "phrase": "phase out",
+  "meaning": "逐步淘汰；分阶段取消",
+  "example": "The country will phase out coal power by 2035."
  },
  {
-  "phrase": "wildfire",
-  "meaning": "野火",
-  "example": "A wildfire forced thousands to leave their homes."
+  "phrase": "roll out",
+  "meaning": "推出（新产品/计划）",
+  "example": "The vaccine will be rolled out across the country."
  },
  {
-  "phrase": "earthquake",
-  "meaning": "地震",
-  "example": "A powerful earthquake struck the coast at dawn."
+  "phrase": "push through",
+  "meaning": "强行通过（法案）",
+  "example": "The government pushed through the controversial bill."
  },
  {
-  "phrase": "magnitude",
-  "meaning": "震级；规模",
-  "example": "The earthquake had a magnitude of 6.5."
+  "phrase": "turn down",
+  "meaning": "拒绝（提议/申请）",
+  "example": "She turned down the job offer in London."
  },
  {
-  "phrase": "inflation",
-  "meaning": "通货膨胀",
-  "example": "Inflation fell to its lowest level in two years."
- },
- {
-  "phrase": "recession",
-  "meaning": "经济衰退",
-  "example": "The economy slipped into recession last quarter."
- },
- {
-  "phrase": "unemployment",
-  "meaning": "失业",
-  "example": "Unemployment rose sharply among young people."
- },
- {
-  "phrase": "trade deal",
-  "meaning": "贸易协议",
-  "example": "The two countries signed a new trade deal."
- },
- {
-  "phrase": "tariff",
-  "meaning": "关税",
-  "example": "The US imposed tariffs on imported steel."
- },
- {
-  "phrase": "sanctions",
-  "meaning": "制裁",
+  "phrase": "impose",
+  "meaning": "实施；强加（制裁/税）",
   "example": "New sanctions were imposed on the regime."
  },
  {
-  "phrase": "summit",
-  "meaning": "峰会",
-  "example": "Leaders gathered for a summit on climate change."
+  "phrase": "ease",
+  "meaning": "缓解；放松（限制）",
+  "example": "Restrictions were eased as cases continued to fall."
  },
  {
-  "phrase": "election",
-  "meaning": "选举",
-  "example": "The election will be held in November."
+  "phrase": "tighten",
+  "meaning": "收紧；加强（管制）",
+  "example": "Banks have tightened lending rules for small firms."
  },
  {
-  "phrase": "campaign",
-  "meaning": "竞选活动；运动",
-  "example": "She launched a campaign to save the hospital."
+  "phrase": "surge",
+  "meaning": "激增；汹涌上升",
+  "example": "Prices surged after the announcement."
  },
  {
-  "phrase": "poll",
-  "meaning": "民意调查",
-  "example": "A new poll shows support for the party falling."
+  "phrase": "plunge",
+  "meaning": "暴跌；骤降",
+  "example": "Shares plunged to a record low on Monday."
  },
  {
-  "phrase": "majority",
-  "meaning": "大多数；多数席位",
-  "example": "The party won a clear majority in parliament."
+  "phrase": "soar",
+  "meaning": "飙升；高涨",
+  "example": "Food prices have soared over the past year."
  },
  {
-  "phrase": "opposition",
-  "meaning": "反对党；反对",
-  "example": "The opposition criticised the government's plan."
+  "phrase": "take a toll",
+  "meaning": "造成损害；产生负面影响",
+  "example": "The drought is taking a toll on farmers."
  },
  {
-  "phrase": "minister",
-  "meaning": "部长；大臣",
-  "example": "The health minister resigned over the scandal."
+  "phrase": "pose a threat",
+  "meaning": "构成威胁",
+  "example": "The disease poses a serious threat to public health."
  },
  {
-  "phrase": "resign",
-  "meaning": "辞职",
-  "example": "He resigned after losing the support of his party."
+  "phrase": "come to light",
+  "meaning": "被揭露；为人所知",
+  "example": "New evidence has come to light in the case."
  },
  {
-  "phrase": "appoint",
-  "meaning": "任命",
-  "example": "She was appointed head of the central bank."
+  "phrase": "shed light on",
+  "meaning": "阐明；使人了解",
+  "example": "The report sheds light on the causes of the crash."
  },
  {
-  "phrase": "policy",
-  "meaning": "政策",
-  "example": "The government announced a new housing policy."
+  "phrase": "cast doubt on",
+  "meaning": "使人怀疑",
+  "example": "The findings cast doubt on earlier claims."
  },
  {
-  "phrase": "reform",
-  "meaning": "改革",
-  "example": "Economic reforms have been slow to take effect."
+  "phrase": "track down",
+  "meaning": "追踪到；找到",
+  "example": "Police are trying to track down the suspects."
+ },
+ {
+  "phrase": "flee",
+  "meaning": "逃离；逃跑",
+  "example": "Thousands fled their homes as fighting intensified."
+ },
+ {
+  "phrase": "sweep through",
+  "meaning": "席卷；迅速蔓延",
+  "example": "Wildfires swept through the region over the weekend."
+ },
+ {
+  "phrase": "displace",
+  "meaning": "迫使离开家园；取代",
+  "example": "The floods displaced tens of thousands of people."
+ },
+ {
+  "phrase": "struggle to",
+  "meaning": "努力挣扎着做",
+  "example": "Hospitals are struggling to cope with demand."
+ },
+ {
+  "phrase": "be set to",
+  "meaning": "即将；预定要",
+  "example": "The talks are set to resume next week."
  }
 ]
