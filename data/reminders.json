@@ -1,16 +1,12 @@
 {
-  "updatedAt": "2026-12-12T11:22:50.000Z",
+  "updatedAt": "2026-12-12T14:16:41.000Z",
   "items": [
     {
       "title": "多喝水多运动多看书",
       "completed": false
     },
     {
-      "title": "跑步",
-      "completed": false
-    },
-    {
-      "title": "梨也糖水铺开通支付",
+      "title": "测试同步",
       "completed": false
     }
   ]
