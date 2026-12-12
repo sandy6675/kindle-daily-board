@@ -310,9 +310,98 @@ async function syncIcloudCalendars(env) {
     dateRange: { from: today, through: lastDay }, commit };
 }
 
+// Pull incomplete reminders directly from iCloud CalDAV (VTODO), so the
+// iPhone Shortcut is no longer required. Needs secrets ICLOUD_USER
+// (Apple ID) and ICLOUD_APP_PASSWORD (app-specific password).
+async function caldavRequest(env, method, url, body, depth) {
+  const auth = "Basic " + btoa(env.ICLOUD_USER + ":" + env.ICLOUD_APP_PASSWORD);
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Authorization: auth,
+      "Content-Type": "application/xml; charset=utf-8",
+      Depth: depth || "0",
+    },
+    body,
+    redirect: "manual",
+  });
+  return response;
+}
+
+function xmlHrefs(text) {
+  return [...text.matchAll(/<[^>]*href[^>]*>([^<]+)<\/[^>]*href>/gi)].map(m => m[1].trim());
+}
+
+async function syncIcloudReminders(env) {
+  if (!env.GITHUB_TOKEN) throw new Error("Worker secret GITHUB_TOKEN is not configured.");
+  if (!env.ICLOUD_USER || !env.ICLOUD_APP_PASSWORD) {
+    throw new Error("ICLOUD_USER / ICLOUD_APP_PASSWORD secrets are not configured.");
+  }
+  const base = "https://caldav.icloud.com";
+  // 1. Discover principal
+  let res = await caldavRequest(env, "PROPFIND", base + "/",
+    '<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><current-user-principal/></prop></propfind>');
+  let text = await res.text();
+  let hrefs = xmlHrefs(text).filter(h => h.includes("principal"));
+  if (!hrefs.length) throw new Error("CalDAV principal discovery failed: HTTP " + res.status);
+  const principalUrl = new URL(hrefs[0], base).href;
+  // 2. Discover calendar home
+  res = await caldavRequest(env, "PROPFIND", principalUrl,
+    '<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><prop><C:calendar-home-set/></prop></propfind>');
+  text = await res.text();
+  hrefs = xmlHrefs(text).filter(h => h.includes("calendars"));
+  if (!hrefs.length) throw new Error("CalDAV calendar-home discovery failed: HTTP " + res.status);
+  const homeUrl = new URL(hrefs[0], base).href;
+  // 3. List calendars, keep those supporting VTODO (reminder lists)
+  res = await caldavRequest(env, "PROPFIND", homeUrl,
+    '<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><prop><displayname/><C:supported-calendar-component-set/></prop></propfind>', "1");
+  text = await res.text();
+  const blocks = text.split(/<[^>]*response[ >]/i).slice(1);
+  const todoLists = [];
+  for (const block of blocks) {
+    if (!/VTODO/i.test(block)) continue;
+    const href = xmlHrefs(block)[0];
+    const nameMatch = block.match(/<[^>]*displayname[^>]*>([^<]*)</i);
+    if (href) todoLists.push({ url: new URL(href, base).href, name: nameMatch ? nameMatch[1].trim() : "" });
+  }
+  if (!todoLists.length) throw new Error("No VTODO reminder lists found in iCloud CalDAV.");
+  // Prefer the default list (提醒事项 / Reminders) when present.
+  const preferred = todoLists.filter(l => /提醒事项|reminders/i.test(l.name));
+  const lists = preferred.length ? preferred : todoLists;
+  // 4. Query incomplete VTODOs from each list
+  const query = '<?xml version="1.0" encoding="utf-8"?>' +
+    '<C:calendar-query xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">' +
+    '<D:prop><D:getetag/><C:calendar-data/></D:prop>' +
+    '<C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VTODO">' +
+    '<C:prop-filter name="COMPLETED"><C:is-not-defined/></C:prop-filter>' +
+    '</C:comp-filter></C:comp-filter></C:filter></C:calendar-query>';
+  const titles = [];
+  for (const list of lists) {
+    res = await caldavRequest(env, "REPORT", list.url, query, "1");
+    text = await res.text();
+    if (res.status >= 400) throw new Error("CalDAV REPORT failed for list " + list.name + ": HTTP " + res.status);
+    const unescaped = text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    for (const m of unescaped.matchAll(/BEGIN:VTODO([\s\S]*?)END:VTODO/g)) {
+      const body = m[1].replace(/\r?\n[ \t]/g, "");
+      if (/^STATUS:COMPLETED/im.test(body)) continue;
+      const summary = body.match(/^SUMMARY[^:]*:(.*)$/im);
+      if (summary) titles.push(summary[1].trim().replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, " "));
+    }
+  }
+  const reminders = normalizeReminders(titles);
+  const updatedAt = new Date().toISOString();
+  const content = JSON.stringify({ updatedAt, items: reminders }, null, 2) + "\n";
+  const commit = await updateGithubFile("data/reminders.json", content, env.GITHUB_TOKEN);
+  return { ok: true, updatedAt, reminders: reminders.length,
+    lists: lists.map(l => l.name), commit };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(syncIcloudCalendars(env).then(result => console.log("iCloud calendar sync:", JSON.stringify(result))).catch(error => console.error("iCloud calendar sync failed:", String(error.message || error))));
+    if (env.ICLOUD_USER && env.ICLOUD_APP_PASSWORD) {
+      ctx.waitUntil(syncIcloudReminders(env).then(result => console.log("iCloud reminders sync:", JSON.stringify(result))).catch(error => console.error("iCloud reminders sync failed:", String(error.message || error))));
+    }
   },
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -328,6 +417,7 @@ export default {
         birthdaysIcalConfigured: Boolean(env.BIRTHDAYS_ICS_URL),
         birthdaysListConfigured: Boolean(env.BIRTHDAYS_LIST),
         remindersTextEndpoint: true,
+        icloudRemindersConfigured: Boolean(env.ICLOUD_USER && env.ICLOUD_APP_PASSWORD),
         checkedAt: new Date().toISOString(),
       });
     }
@@ -337,6 +427,14 @@ export default {
       const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
       if (!env.SYNC_SECRET || supplied !== env.SYNC_SECRET) return json({ ok: false, error: "Unauthorized." }, 401);
       try { return json(await syncIcloudCalendars(env)); }
+      catch (error) { return json({ ok: false, error: String(error.message || error) }, 502); }
+    }
+    if (url.pathname === "/sync-reminders") {
+      if (request.method !== "POST") return json({ ok: false, error: "POST required." }, 405);
+      const auth = request.headers.get("authorization") || "";
+      const supplied = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      if (!env.SYNC_SECRET || supplied !== env.SYNC_SECRET) return json({ ok: false, error: "Unauthorized." }, 401);
+      try { return json(await syncIcloudReminders(env)); }
       catch (error) { return json({ ok: false, error: String(error.message || error) }, 502); }
     }
     if (url.pathname === "/reminders") {
