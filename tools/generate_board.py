@@ -238,7 +238,7 @@ def calendar_labels(now: datetime) -> tuple[str, str]:
 
 
 def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
-    """Load public iPhone calendar/reminder exports and keep the requested items."""
+    """Load calendar export; return (Work events, birthday events)."""
     today = now.date()
     end_date = today + timedelta(days=9)
 
@@ -249,7 +249,6 @@ def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
             return fallback
 
     calendar_data = read_json('calendar.json', {'events': []})
-    reminder_data = read_json('reminders.json', {'items': []})
 
     events = []
     for item in calendar_data.get('events', []):
@@ -273,14 +272,9 @@ def load_board_lists(now: datetime) -> tuple[list[dict], list[dict]]:
     events = [item for item in events if item['title']]
     events.sort(key=lambda x: (x['date'], x['time'], x['title']))
 
-    reminders = []
-    for item in reminder_data.get('items', []):
-        if item.get('completed', False):
-            continue
-        title = clean(str(item.get('title', '')).strip())
-        if title:
-            reminders.append({'title': title})
-    return events, reminders
+    work = [e for e in events if e['calendar'].lower().startswith('work')]
+    birthdays = [e for e in events if e not in work]
+    return work, birthdays
 
 
 def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
@@ -330,9 +324,9 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
             draw.line((margin, y, right, y), fill=190, width=1)
             y += 8
 
-    # Compact two-column iPhone lists: all incomplete reminders and
-    # calendar events from today through the next nine days.
-    events, reminders = load_board_lists(now)
+    # Two columns: Work schedule (left) and birthdays (right),
+    # today through the next nine days. Reminders were dropped 2026-12-12.
+    events, birthdays = load_board_lists(now)
     draw.line((margin, y + 2, right, y + 2), fill=black, width=3)
     y += 18
     gap = 34
@@ -341,46 +335,31 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     heading_fnt = font(29, True)
     body_fnt = font(25)
     small_fnt = font(20)
-    draw.text((left_x, y), '待办事项', font=heading_fnt, fill=black)
-    draw.text((right_x, y), '日程', font=heading_fnt, fill=black)
+    draw.text((left_x, y), '日程', font=heading_fnt, fill=black)
+    draw.text((right_x, y), '生日', font=heading_fnt, fill=black)
     list_y = y + 43
     row_gap = 5
 
-    def draw_column(items, x, width, is_calendar=False):
+    def draw_column(items, x, width):
         cy = list_y
         for item in items:
-            if is_calendar:
-                date_text = item['date'].strftime('%-m.%-d')
-                if item['time']:
-                    date_text += ' ' + item['time']
-                line_text = date_text + ' ' + item['title']
-            else:
-                line_text = item['title']
-            if is_calendar:
-                lines = wrap(draw, line_text, body_fnt, width)
-                for line in lines:
-                    draw.text((x, cy), line, font=body_fnt, fill=black)
-                    cy += 34
-            else:
-                # Draw an empty checkbox by hand: the ☐ glyph renders
-                # with a cross in the board font, looking checked.
-                box = 18
-                draw.rectangle((x, cy + 5, x + box, cy + 5 + box),
-                               outline=black, width=2)
-                lines = wrap(draw, line_text, body_fnt, width - box - 10)
-                for line in lines:
-                    draw.text((x + box + 10, cy), line, font=body_fnt, fill=black)
-                    cy += 34
+            date_text = item['date'].strftime('%-m.%-d')
+            if item['time']:
+                date_text += ' ' + item['time']
+            line_text = date_text + ' ' + item['title']
+            for line in wrap(draw, line_text, body_fnt, width):
+                draw.text((x, cy), line, font=body_fnt, fill=black)
+                cy += 34
             cy += row_gap
         return cy
 
-    left_end = draw_column(reminders, left_x, col_w, False)
-    right_end = draw_column(events, right_x, col_w, True)
+    left_end = draw_column(events, left_x, col_w)
+    right_end = draw_column(birthdays, right_x, col_w)
     footer_y = max(left_end, right_end)
-    if not reminders:
-        draw.text((left_x, list_y), '暂无未完成提醒', font=small_fnt, fill=gray)
     if not events:
-        draw.text((right_x, list_y), '未来10天暂无日程', font=small_fnt, fill=gray)
+        draw.text((left_x, list_y), '未来10天暂无日程', font=small_fnt, fill=gray)
+    if not birthdays:
+        draw.text((right_x, list_y), '未来10天暂无生日', font=small_fnt, fill=gray)
     # Source labels intentionally omitted to keep the two list sections clean.
     # Start the Tips section immediately after the taller list column.
     y = max(footer_y, list_y + 25) + 2
