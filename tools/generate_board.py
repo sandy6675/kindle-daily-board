@@ -406,6 +406,11 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
                        (7, '7天前'), (15, '15天前'),
                        (30, '30天前')]:
         chosen += [(label, item) for item in cohort(day_no - gap)]
+    # Fill remaining bottom whitespace with preview phrases from the
+    # coming days; the draw loop stops at the bottom limit, so extra
+    # entries simply do not render when the board is already full.
+    for ahead in range(1, 9):
+        chosen += [('预习', item) for item in cohort(day_no + ahead)]
     bottom_limit = H - 42
     shown = 0
     for tag, item in chosen:
