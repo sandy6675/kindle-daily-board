@@ -7743,9 +7743,23 @@ async function syncIcloudReminders(env) {
   const titles = [];
   const debug = { at: (/* @__PURE__ */ new Date()).toISOString(), allLists: todoLists.map((l) => l.name), queried: [] };
   for (const list of lists) {
-    res = await caldavRequest(env, "REPORT", list.url, query, "1");
-    text = await res.text();
-    if (res.status >= 400) throw new Error("CalDAV REPORT failed for list " + list.name + ": HTTP " + res.status);
+    try {
+      res = await caldavRequest(env, "REPORT", list.url, query, "1");
+      text = await res.text();
+    } catch (error) {
+      debug.queried.push({ list: list.name, error: String(error.message || error) });
+      continue;
+    }
+    if (res.status >= 400) {
+      debug.queried.push({
+        list: list.name,
+        status: res.status,
+        bytes: text.length,
+        vtodoCount: 0,
+        snippet: text.slice(0, 600)
+      });
+      continue;
+    }
     const unescaped = text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
     debug.queried.push({
       list: list.name,
@@ -7784,10 +7798,20 @@ async function syncIcloudReminders(env) {
 }
 var worker_default = {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(syncIcloudCalendars(env).then((result) => console.log("iCloud calendar sync:", JSON.stringify(result))).catch((error) => console.error("iCloud calendar sync failed:", String(error.message || error))));
-    if (env.ICLOUD_USER && env.ICLOUD_APP_PASSWORD) {
-      ctx.waitUntil(syncIcloudReminders(env).then((result) => console.log("iCloud reminders sync:", JSON.stringify(result))).catch((error) => console.error("iCloud reminders sync failed:", String(error.message || error))));
-    }
+    ctx.waitUntil((async () => {
+      try {
+        console.log("iCloud calendar sync:", JSON.stringify(await syncIcloudCalendars(env)));
+      } catch (error) {
+        console.error("iCloud calendar sync failed:", String(error.message || error));
+      }
+      if (env.ICLOUD_USER && env.ICLOUD_APP_PASSWORD) {
+        try {
+          console.log("iCloud reminders sync:", JSON.stringify(await syncIcloudReminders(env)));
+        } catch (error) {
+          console.error("iCloud reminders sync failed:", String(error.message || error));
+        }
+      }
+    })());
   },
   async fetch(request, env) {
     const url = new URL(request.url);
