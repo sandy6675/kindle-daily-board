@@ -389,7 +389,9 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     # entries simply do not render when the board is already full.
     for ahead in range(1, 9):
         chosen += [('预习', item) for item in cohort(day_no + ahead)]
-    bottom_limit = H - 42
+    # Actual entry content is ~56px (two rows); keep only a 16px bottom
+    # margin so one more entry fits instead of leaving ~2 blank rows.
+    bottom_limit = H - 16
     shown = 0
     for tag, item in chosen:
         # Leave room for the bottom margin; list sections above take priority.
@@ -417,8 +419,10 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
             example_fnt = font(example_size)
             example_width = draw.textlength(example_text, font=example_fnt)
         # Six pixels of breathing room between neighboring entries.
+        # Fit check uses the real content height (56), not the full
+        # 64px block, so the last entry can use the bottom space.
         block_height = 64
-        if y + block_height > bottom_limit:
+        if y + 56 > bottom_limit:
             break
         tag_w = 82
         draw.rectangle((margin, y + 3, margin + tag_w, y + 33), outline=black, width=2)
