@@ -376,11 +376,16 @@ async function syncIcloudReminders(env) {
     '<C:prop-filter name="COMPLETED"><C:is-not-defined/></C:prop-filter>' +
     '</C:comp-filter></C:comp-filter></C:filter></C:calendar-query>';
   const titles = [];
+  const debug = { at: new Date().toISOString(), allLists: todoLists.map(l => l.name), queried: [] };
   for (const list of lists) {
     res = await caldavRequest(env, "REPORT", list.url, query, "1");
     text = await res.text();
     if (res.status >= 400) throw new Error("CalDAV REPORT failed for list " + list.name + ": HTTP " + res.status);
-    const unescaped = text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    const unescaped = text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    debug.queried.push({ list: list.name, status: res.status, bytes: text.length,
+      vtodoCount: (unescaped.match(/BEGIN:VTODO/g) || []).length,
+      snippet: unescaped.slice(0, 600) });
     for (const m of unescaped.matchAll(/BEGIN:VTODO([\s\S]*?)END:VTODO/g)) {
       const body = m[1].replace(/\r?\n[ \t]/g, "");
       if (/^STATUS:COMPLETED/im.test(body)) continue;
@@ -388,7 +393,13 @@ async function syncIcloudReminders(env) {
       if (summary) titles.push(summary[1].trim().replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\n/gi, " "));
     }
   }
+  await updateGithubFile("data/reminders-debug.json",
+    JSON.stringify(debug, null, 2) + "\n", env.GITHUB_TOKEN).catch(() => {});
   const reminders = normalizeReminders(titles);
+  if (!reminders.length) {
+    throw new Error("CalDAV returned 0 incomplete reminders; keeping existing reminders.json. Lists: " +
+      debug.allLists.join(", "));
+  }
   const updatedAt = new Date().toISOString();
   const content = JSON.stringify({ updatedAt, items: reminders }, null, 2) + "\n";
   const commit = await updateGithubFile("data/reminders.json", content, env.GITHUB_TOKEN);
