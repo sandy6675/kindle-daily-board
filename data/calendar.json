@@ -1,22 +1,28 @@
 {
-  "updatedAt": "2026-12-13T09:55:13.306Z",
+  "updatedAt": "2026-12-13T21:55:13.496Z",
   "events": [
-    {
-      "date": "2026-12-13",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-14",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
     {
       "date": "2026-12-14",
       "time": "10:00",
+      "title": "新一味三店粥打印",
+      "calendar": "Work"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "11:00",
+      "title": "面全师东湖收A7",
+      "calendar": "Work"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "14:00",
       "title": "梨也会员数据导出",
+      "calendar": "Work"
+    },
+    {
+      "date": "2026-12-14",
+      "time": "15:00",
+      "title": "明洞南城安装",
       "calendar": "Work"
     },
     {
@@ -26,58 +32,10 @@
       "calendar": "Work"
     },
     {
-      "date": "2026-12-15",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-16",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-17",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-18",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
       "date": "2026-12-18",
       "time": "",
       "title": "海锋 生日（50岁）",
       "calendar": "Birthdays"
-    },
-    {
-      "date": "2026-12-19",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-20",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-21",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
-    },
-    {
-      "date": "2026-12-22",
-      "time": "",
-      "title": "多喝水多运动多看书",
-      "calendar": "Work"
     }
   ]
 }
