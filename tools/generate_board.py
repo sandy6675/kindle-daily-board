@@ -410,10 +410,10 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     # entries simply do not render when the board is already full.
     for ahead in range(1, 9):
         chosen += [('预习', item) for item in cohort(day_no + ahead)]
-    # Actual entry content is ~56px (two rows). Reserve a generous
-    # bottom margin (~2 blank rows) so the board does not look crowded
-    # at the bottom; Huang preferred the 2026-12-15 evening spacing.
-    bottom_limit = H - 128
+    # Actual entry content is ~56px (two rows). Fill the bottom as full
+    # as possible (Huang, 2026-12-16, like the 2026-12-15 18:56 board):
+    # only a small breathing margin at the very bottom.
+    bottom_limit = H - 20
     shown = 0
     for tag, item in chosen:
         # Leave room for the bottom margin; list sections above take priority.
