@@ -360,9 +360,15 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
             if item['time']:
                 date_text += ' ' + item['time']
             line_text = date_text + ' ' + item['title']
-            for line in wrap(draw, line_text, body_fnt, width):
-                draw.text((x, cy), line, font=body_fnt, fill=black)
-                cy += 34
+            # One line per calendar event (Huang, 2026-12-16): truncate
+            # with an ellipsis instead of wrapping onto a second row.
+            if draw.textlength(line_text, font=body_fnt) > width:
+                while line_text and draw.textlength(
+                        line_text + '…', font=body_fnt) > width:
+                    line_text = line_text[:-1]
+                line_text = line_text.rstrip() + '…'
+            draw.text((x, cy), line_text, font=body_fnt, fill=black)
+            cy += 34
             cy += row_gap
         return cy
 
