@@ -56,6 +56,23 @@ WARM = [
     "今晚的月亮，替我向家人问好。",
     "把日子过成喜欢的样子。",
 ]
+def warm_for_day(day):
+    """Warm sentence for a date: random from the pool, seeded by date so
+    repeated generations on the same day agree (changes at 00:01 with the
+    weather update), and never the same as the previous day."""
+    import random
+    from datetime import date, timedelta
+    prev = None
+    idx = 0
+    d = date(2026, 1, 1)
+    while d <= day:
+        idx = random.Random(d.toordinal()).randrange(len(WARM))
+        if idx == prev:
+            idx = (idx + 1) % len(WARM)
+        prev = idx
+        d += timedelta(days=1)
+    return WARM[idx]
+
 WEATHER_CN = {0:"晴",1:"晴间多云",2:"多云",3:"阴",45:"雾",48:"雾",51:"毛毛雨",53:"小雨",55:"小雨",
  56:"冻雨",57:"冻雨",61:"小雨",63:"中雨",65:"大雨",66:"冻雨",67:"冻雨",71:"小雪",73:"中雪",
  75:"大雪",77:"雪",80:"阵雨",81:"阵雨",82:"暴雨",85:"阵雪",86:"阵雪",95:"雷阵雨",96:"雷阵雨",99:"雷阵雨"}
@@ -287,7 +304,7 @@ def main():
             for dx in range(M + 54, W - M - 30, 26):
                 d.line([dx, iy + 20, dx + 14, iy + 20], fill=190, width=2)
     d.line([M, warm_y - 22, W - M, warm_y - 22], fill=0, width=2)
-    warm = WARM[now.timetuple().tm_yday % len(WARM)]
+    warm = warm_for_day(today)
     d.text(((W - d.textlength(warm, font=font(36))) / 2, warm_y), warm, font=font(36), fill=0)
     img.save(out)
     print(f"saved {out} {img.size} weather={weather} warm={warm}")
