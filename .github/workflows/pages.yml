@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    env:
+      FAMILY_BOARD_TOKEN: ${{ secrets.FAMILY_BOARD_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,10 +46,10 @@ jobs:
           python tools/generate_board.py
           python tools/generate_family_board.py family-board.png || cp board.png family-board.png
       - name: Upload family board to Worker (instant-submit path)
-        if: ${{ secrets.FAMILY_BOARD_TOKEN != '' }}
+        if: ${{ env.FAMILY_BOARD_TOKEN != '' }}
         run: |
           curl -sf -X POST --data-binary @family-board.png \
-            "https://family-board.leon6675.workers.dev/f-${{ secrets.FAMILY_BOARD_TOKEN }}/upload-board"
+            "https://family-board.leon6675.workers.dev/f-$FAMILY_BOARD_TOKEN/upload-board"
       - name: Validate image and live data
         run: |
           python - <<'PY'
