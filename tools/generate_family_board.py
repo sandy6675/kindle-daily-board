@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Generate Kindle family message board (1072x1448 grayscale PNG).
 
-Fetches messages from the family-board Worker /data.json (public read),
+Reads messages from family/data.json in this repo (written by the
+GitHub-backed edit page); falls back to the family-board Worker
+/data.json (public read) when the local file is absent,
 weather from Open-Meteo (Yuanzhou, Yichun), renders v6 layout: 5 items/person, family fills remaining space.
 Checked-item cleanup is handled by the Worker on read: anything checked
 before the 07:10 morning update is deleted at that update (mode=morning);
@@ -161,11 +163,24 @@ def main():
         mins = now.hour * 60 + now.minute
         mode = "morning" if 6 * 60 + 30 <= mins < 7 * 60 + 10 else "evening"
     print(f"mode={mode}")
-    try:
-        state = get_json(BASE + "/data.json?mode=" + mode)
-    except Exception as e:
-        print(f"data fetch failed: {e}", file=sys.stderr)
-        state = {"sections": {}, "updated": {}}
+    state = None
+    # GitHub-backed storage: family/data.json next to the repo root
+    # (this script lives in tools/ in the repo, family-board/ locally).
+    for cand in (Path(__file__).resolve().parent.parent / "family" / "data.json",
+                 Path("family/data.json")):
+        if cand.is_file():
+            try:
+                state = json.loads(cand.read_text(encoding="utf-8"))
+                print(f"data source: {cand}")
+                break
+            except Exception as e:
+                print(f"local data read failed ({cand}): {e}", file=sys.stderr)
+    if state is None:
+        try:
+            state = get_json(BASE + "/data.json?mode=" + mode)
+        except Exception as e:
+            print(f"data fetch failed: {e}", file=sys.stderr)
+            state = {"sections": {}, "updated": {}}
     try:
         weather, weather_future = fetch_weather()
     except Exception as e:
