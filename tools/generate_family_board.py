@@ -156,7 +156,7 @@ def fetch_weather():
         lab=labels[i-1]+f"{dt.month}/{dt.day}"
         parts.append(f"{lab} {WEATHER_CN.get(int(day['weather_code'][i]),'多云')}"
                      f"{round(day['temperature_2m_min'][i])}~{round(day['temperature_2m_max'][i])}° "
-                     f"雨{round(day['precipitation_probability_max'][i] or 0)}%")
+                     f"降雨{round(day['precipitation_probability_max'][i] or 0)}%")
     return today_line, " · ".join(parts)
 
 def font(size, bold=False):
