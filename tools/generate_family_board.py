@@ -206,6 +206,24 @@ def draw_item(draw, x, y, w, item, today, fnt, fnt_time):
     if t:
         draw.text((x + w - tw, y + 8), t, font=fnt_time, fill=120)
 
+def fit_warm(draw, warm, fnt, max_w):
+    """One-line fit for the bottom quote: full text first; if too long,
+    drop the author name; if still too long, drop the source (book title)
+    too, leaving only the quote itself. Truncate only as a last resort."""
+    import re
+    if draw.textlength(warm, font=fnt) <= max_w:
+        return warm
+    m = re.match(r"^(.*。)《([^》]+)》(.*)$", warm)
+    if m:
+        quote, book = m.group(1), m.group(2)
+        no_author = f"{quote}《{book}》"
+        if draw.textlength(no_author, font=fnt) <= max_w:
+            return no_author
+        if draw.textlength(quote, font=fnt) <= max_w:
+            return quote
+        return truncate(draw, quote, fnt, max_w)
+    return truncate(draw, warm, fnt, max_w)
+
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("family-board.png")
     now = datetime.now(TZ)
@@ -343,7 +361,7 @@ def main():
             for dx in range(M + 54, W - M - 30, 26):
                 d.line([dx, iy + 20, dx + 14, iy + 20], fill=190, width=2)
     d.line([M, warm_y - 22, W - M, warm_y - 22], fill=0, width=2)
-    warm = warm_for_day(today)
+    warm = fit_warm(d, warm_for_day(today), font(36), W - 2 * M)
     d.text(((W - d.textlength(warm, font=font(36))) / 2, warm_y), warm, font=font(36), fill=0)
     img.save(out)
     print(f"saved {out} {img.size} weather={weather} warm={warm}")
