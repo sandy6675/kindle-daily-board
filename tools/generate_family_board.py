@@ -144,7 +144,7 @@ def fetch_weather():
     cur, day = d["current"], d["daily"]
     wind = cur["wind_speed_10m"]
     level = 0 if wind < 1 else 1 if wind < 6 else 2 if wind < 12 else 3 if wind < 20 else 4 if wind < 29 else 5
-    today_line = (f"袁州 {WEATHER_CN.get(int(day['weather_code'][0]),'多云')} "
+    today_line = (f"袁州 现在{round(cur['temperature_2m'])}° {WEATHER_CN.get(int(day['weather_code'][0]),'多云')} "
             f"{round(day['temperature_2m_min'][0])}~{round(day['temperature_2m_max'][0])}°C "
             f"湿度{round(cur['relative_humidity_2m'])}% "
             f"降雨概率{round(day['precipitation_probability_max'][0] or 0)}% 风{level}级")
@@ -156,7 +156,7 @@ def fetch_weather():
         lab=labels[i-1]+f"{dt.month}/{dt.day}"
         parts.append(f"{lab} {WEATHER_CN.get(int(day['weather_code'][i]),'多云')}"
                      f"{round(day['temperature_2m_min'][i])}~{round(day['temperature_2m_max'][i])}° "
-                     f"{round(day['precipitation_probability_max'][i] or 0)}%")
+                     f"雨{round(day['precipitation_probability_max'][i] or 0)}%")
     return today_line, " · ".join(parts)
 
 def font(size, bold=False):
@@ -271,9 +271,13 @@ def main():
     d.text((M, 28), f"{now.month}月{now.day}日 星期{week}", font=font(58, True), fill=0)
     gen = now.strftime("%H:%M") + " 更新"
     d.text((W - M - d.textlength(gen, font=font(26)), 44), gen, font=font(26), fill=120)
-    d.text((M, 98), weather, font=font(35), fill=0)
+    def fit_font(text, size):
+        while size > 24 and d.textlength(text, font=font(size)) > W - 2 * M:
+            size -= 1
+        return font(size)
+    d.text((M, 98), weather, font=fit_font(weather, 35), fill=0)
     if weather_future:
-        d.text((M, 142), weather_future, font=font(30), fill=60)
+        d.text((M, 142), weather_future, font=fit_font(weather_future, 30), fill=60)
     d.line([M, 184, W - M, 184], fill=0, width=3)
 
     # 2x2 message grid
