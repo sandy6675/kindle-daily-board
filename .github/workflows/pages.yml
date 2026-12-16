@@ -8,6 +8,9 @@ on:
     # Regular updates: 06:12 and 18:12 Beijing time (UTC+8)
     - cron: '12 22 * * *'
     - cron: '12 10 * * *'
+    # Family board updates: 07:10 and 18:30 Beijing time (UTC+8)
+    - cron: '10 23 * * *'
+    - cron: '30 10 * * *'
 
 permissions:
   contents: read
@@ -33,7 +36,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk
       - name: Generate latest Kindle image
-        run: python tools/generate_board.py
+        run: |
+          python tools/generate_board.py
+          python tools/generate_family_board.py family-board.png || cp board.png family-board.png
       - name: Validate image and live data
         run: |
           python - <<'PY'
@@ -53,7 +58,7 @@ jobs:
       - name: Prepare Pages artifact
         run: |
           mkdir -p _site
-          cp board.png board.json _site/
+          cp board.png board.json family-board.png family.html _site/
           cat > _site/index.html <<'HTML'
           <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>每日信息看板</title><style>body{font-family:system-ui;max-width:760px;margin:24px auto;padding:16px}img{width:100%;height:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>每日信息看板</h1><p id="status">最新生成版本</p><img src="board.png" alt="Kindle 每日信息看板"><details><summary>生成数据</summary><pre id="meta"></pre></details><script>fetch('board.json').then(r=>r.json()).then(d=>{document.getElementById('status').textContent='生成时间：'+d.generatedAt+' · 新闻 '+d.newsCount+' 条';document.getElementById('meta').textContent=JSON.stringify(d,null,2)});</script></html>
           HTML
