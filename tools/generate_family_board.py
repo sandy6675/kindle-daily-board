@@ -92,7 +92,7 @@ def fetch_weather():
             f"降雨概率{round(day['precipitation_probability_max'][0] or 0)}% 风{level}级")
     from datetime import date, timedelta
     parts=[]
-    labels=["明","后",""]
+    labels=["","",""]
     for i in range(1,4):
         dt=date.fromisoformat(day['time'][i])
         lab=labels[i-1]+f"{dt.month}/{dt.day}"
