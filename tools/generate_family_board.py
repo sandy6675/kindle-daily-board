@@ -157,7 +157,7 @@ def main():
         upd = updated.get(key)
         label = ""
         if upd:
-            label = ("爸代写 " if key == "di" else "") + fmt_item_time(upd, today)
+            label = fmt_item_time(upd, today)
         if label:
             d.text((cx + cell_w - 20 - d.textlength(label, font=font(26)), cy + 18),
                    label, font=font(26), fill=255)

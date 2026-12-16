@@ -67,12 +67,12 @@ font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#f
 #msg{text-align:center;color:#0a7d2c;font-size:15px;margin-top:8px;min-height:20px}
 </style></head><body><div class="wrap">
 <h1>家庭留言</h1>
-<div class="tip">点自己的名字下面打字，每条写短一点（约13个字），一行一条。<br>
+<div class="tip">点自己的名字下面打字，每条写短一点（约10个字），一行一条。<br>
 做完了点左边方格打勾，第二天看板更新时自动删除；没勾的会一直留着。</div>
 <div id="app">加载中…</div><div id="msg"></div></div>
 <button id="save">保存提交</button>
 <script>
-const NAMES={ba:"爸",ma:"妈",jie:"姐",di:"弟（爸代写）",family:"家庭事项"};
+const NAMES={ba:"爸",ma:"妈",jie:"姐",di:"弟",family:"家庭事项"};
 const LIMITS={ba:4,ma:4,jie:4,di:4,family:8};
 let state=null;
 function fmtTime(iso){if(!iso)return"";const d=new Date(iso);const now=new Date();
