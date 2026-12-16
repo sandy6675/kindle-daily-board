@@ -8,9 +8,13 @@ on:
     # Regular updates: 06:12 and 18:12 Beijing time (UTC+8)
     - cron: '12 22 * * *'
     - cron: '12 10 * * *'
-    # Family board updates: 07:10 and 18:30 Beijing time (UTC+8)
-    - cron: '10 23 * * *'
-    - cron: '30 10 * * *'
+    # Family board weather update: 06:00 Beijing time (UTC+8).
+    - cron: '0 22 * * *'
+    # Family board near-instant update without any token:
+    # every 10 minutes, 06:00-23:50 Beijing time (UTC+8).
+    # Actions pulls the latest family data from the Worker and
+    # republishes family-board.png on github.io.
+    - cron: '*/10 22,23,0-15 * * *'
 
 permissions:
   contents: read
@@ -39,6 +43,11 @@ jobs:
         run: |
           python tools/generate_board.py
           python tools/generate_family_board.py family-board.png || cp board.png family-board.png
+      - name: Upload family board to Worker (instant-submit path)
+        if: ${{ secrets.FAMILY_BOARD_TOKEN != '' }}
+        run: |
+          curl -sf -X POST --data-binary @family-board.png \
+            "https://family-board.leon6675.workers.dev/f-${{ secrets.FAMILY_BOARD_TOKEN }}/upload-board"
       - name: Validate image and live data
         run: |
           python - <<'PY'
