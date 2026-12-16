@@ -20,6 +20,14 @@ font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#f
 #tokenbox input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:1px solid #ccc;border-radius:10px;margin-bottom:10px}
 #tokenbox button{font-size:17px;padding:12px 20px;border:0;border-radius:10px;background:#111;color:#fff}
 #changetoken{color:#666;font-size:13px;text-decoration:underline;cursor:pointer}
+#boardoverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:50;
+overflow-y:auto;-webkit-overflow-scrolling:touch}
+#boardoverlay.open{display:block}
+#boardbar{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;
+gap:10px;padding:12px 14px;background:rgba(0,0,0,.88);color:#fff}
+#boardstatus{font-size:15px;line-height:1.4}
+#boardclose{flex:none;font-size:17px;padding:10px 18px;border:0;border-radius:10px;background:#fff;color:#111}
+#boardimg{display:block;width:100%;max-width:720px;margin:0 auto;background:#fff}
 </style></head><body><div class="wrap">
 <h1>家庭留言</h1>
 <div class="tip">点自己的名字下面打字，每条写短一点（约10个字），一行一条。<br>
@@ -34,6 +42,11 @@ font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#f
 <div style="text-align:center;margin-top:6px"><span id="changetoken">更换令牌</span></div>
 </div>
 <button id="save">保存提交</button>
+<div id="boardoverlay" role="dialog" aria-label="最新看板">
+<div id="boardbar"><div id="boardstatus">已保存，看板正在更新…</div>
+<button id="boardclose">关闭</button></div>
+<img id="boardimg" alt="最新家庭看板">
+</div>
 <script>
 // GitHub-backed storage: messages live in family/data.json in the
 // sandy6675/kindle-daily-board repo. Saving commits that file via the
@@ -119,6 +132,41 @@ document.getElementById("changetoken").onclick=()=>{
  document.getElementById("tokenbox").style.display="block";
  window.scrollTo(0,0);
 };
+// After a successful save, pop the board image up in-page (a new tab
+// would risk mobile popup blockers). Generation takes a few minutes,
+// so reload the image with a cache-buster on a schedule until the
+// fresh board appears; closing stops the timers.
+let boardTimers=[];
+function refreshBoardImg(){
+ const img=document.getElementById("boardimg");
+ img.src="family-board.png?t="+Date.now();
+}
+function showBoard(){
+ const ov=document.getElementById("boardoverlay");
+ const st=document.getElementById("boardstatus");
+ ov.classList.add("open");ov.scrollTop=0;
+ boardTimers.forEach(clearTimeout);boardTimers=[];
+ refreshBoardImg();
+ const steps=[20,40,60,90,120,180,240,300];
+ steps.forEach((sec,i)=>{
+  boardTimers.push(setTimeout(()=>{
+   if(!ov.classList.contains("open"))return;
+   refreshBoardImg();
+   st.textContent=i<steps.length-1?
+    "已保存，看板更新中，正在自动刷新（约几分钟内上屏）":
+    "已保存，下面是最新看板；没看到新内容就关掉稍后再看";
+  },sec*1000));
+ });
+ st.textContent="已保存，看板正在更新，正在自动刷新…";
+}
+function hideBoard(){
+ document.getElementById("boardoverlay").classList.remove("open");
+ boardTimers.forEach(clearTimeout);boardTimers=[];
+}
+document.getElementById("boardclose").onclick=hideBoard;
+document.getElementById("boardoverlay").addEventListener("click",e=>{
+ if(e.target.id==="boardoverlay")hideBoard();
+});
 document.getElementById("save").onclick=async()=>{
  const msg=document.getElementById("msg");
  if(!token()){document.getElementById("tokenbox").style.display="block";
@@ -157,7 +205,7 @@ document.getElementById("save").onclick=async()=>{
      content:b64encodeUtf8(JSON.stringify(out,null,2)+"\n"),
      sha:loadedSha,branch:"main"})});
    if(r.ok){const d=await r.json();loadedSha=d.content.sha;state=out;render();
-    msg.textContent="已保存，看板正在更新，约几分钟内上屏";window.scrollTo(0,0);return;}
+    msg.textContent="已保存，看板正在更新，约几分钟内上屏";showBoard();return;}
    if((r.status===409||r.status===422)&&attempt===0){
     const remote=await fetchRemote();loadedSha=remote.sha;continue;}
    msg.textContent="保存失败（HTTP "+r.status+"）。令牌不对或过期时点「更换令牌」；你写的内容还在页面上";
