@@ -131,7 +131,7 @@ load();
 </script></body></html>`;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
     const token = env.TOKEN;
@@ -186,6 +186,17 @@ export default {
         if (changed) state.updated[s] = nowIso;
       }
       await save(env, state);
+      // Instant update: trigger GitHub Actions to regenerate both board
+      // images (Pages + workers.dev upload step in workflow). Requires
+      // GH_TOKEN secret (fine-grained PAT, this repo, Actions write).
+      // Without it, the Muse polling hook still updates workers.dev image.
+      if (env.GH_TOKEN && ctx && ctx.waitUntil) {
+        ctx.waitUntil(fetch("https://api.github.com/repos/sandy6675/kindle-daily-board/actions/workflows/pages.yml/dispatches", {
+          method: "POST",
+          headers: { "authorization": "Bearer " + env.GH_TOKEN, "accept": "application/vnd.github+json", "user-agent": "family-board-worker", "content-type": "application/json" },
+          body: JSON.stringify({ ref: "main" }),
+        }).catch(() => {}));
+      }
       return json({ ok: true, state });
     }
     if (path === editBase + "/upload-board" && request.method === "POST") {
