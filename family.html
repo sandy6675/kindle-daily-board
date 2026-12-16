@@ -19,7 +19,7 @@ font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#f
 </style></head><body><div class="wrap">
 <h1>家庭留言</h1>
 <div class="tip">点自己的名字下面打字，每条写短一点（约10个字），一行一条。<br>
-做完了点左边方格打勾，第二天看板更新时自动删除；没勾的会一直留着。</div>
+做完了点左边方格打勾，保存后立即删除；没勾的会一直留着。每次保存看板立即更新。</div>
 <div id="app">加载中…</div><div id="msg"></div></div>
 <button id="save">保存提交</button>
 <script>
@@ -77,7 +77,7 @@ document.getElementById("save").onclick=async()=>{
  let r,d;for(let i=0;i<2;i++){try{r=await fetchT(API+"/save",{method:"POST",
   headers:{"content-type":"text/plain"},body:JSON.stringify(out)});d=await r.json();break;}
   catch(e){if(i===1){document.getElementById("msg").textContent="保存失败：连不上后台（workers.dev 不用 VPN 可能不通），开 VPN 后再点保存，你写的内容还在页面上";window.scrollTo(0,0);return;}}}
- document.getElementById("msg").textContent=r.ok?"已保存，明早/今晚看板更新后上屏":"保存失败（HTTP "+r.status+"），请重试";
+ document.getElementById("msg").textContent=r.ok?"已保存，看板正在更新，约几分钟内上屏":"保存失败（HTTP "+r.status+"），请重试";
  if(r.ok){state=d.state;render();}
  window.scrollTo(0,0);
 };
