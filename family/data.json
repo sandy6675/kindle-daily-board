@@ -2,9 +2,9 @@
   "sections": {
     "ba": [
       {
-        "text": "下午收集资料",
+        "text": "下午收集资料找齐最新内容",
         "done": false,
-        "createdAt": "2026-12-16T02:43:56.614Z",
+        "createdAt": "2026-12-16T08:17:59.969Z",
         "checkedAt": null
       },
       {
@@ -24,13 +24,19 @@
         "done": false,
         "createdAt": "2026-12-16T02:49:17.806Z",
         "checkedAt": null
+      },
+      {
+        "text": "汽车加机油",
+        "done": false,
+        "createdAt": "2026-12-16T08:17:59.969Z",
+        "checkedAt": null
       }
     ],
     "ma": [
       {
-        "text": "有空记得拿快递尾号0000",
+        "text": "有空记得拿快递尾号8888",
         "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
+        "createdAt": "2026-12-16T08:17:59.969Z",
         "checkedAt": null
       },
       {
@@ -102,12 +108,6 @@
         "done": false,
         "createdAt": "2026-12-16T02:49:17.806Z",
         "checkedAt": null
-      },
-      {
-        "text": "背诵",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
       }
     ],
     "family": [
@@ -136,19 +136,7 @@
         "checkedAt": null
       },
       {
-        "text": "多聊天沟通",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
         "text": "书桌不要有垃圾",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
-        "text": "多看书",
         "done": false,
         "createdAt": "2026-12-16T02:49:17.806Z",
         "checkedAt": null
@@ -156,10 +144,10 @@
     ]
   },
   "updated": {
-    "ba": "2026-12-16T07:58:09.653Z",
-    "di": "2026-12-16T05:11:23.312Z",
-    "family": "2026-12-16T07:58:09.653Z",
-    "ma": "2026-12-16T07:58:09.653Z",
+    "ba": "2026-12-16T08:17:59.969Z",
+    "di": "2026-12-16T08:17:59.969Z",
+    "family": "2026-12-16T08:17:59.969Z",
+    "ma": "2026-12-16T08:17:59.969Z",
     "jie": "2026-12-16T07:58:09.653Z"
   },
   "menu": "鸡汤+五彩颗粒饭+青菜",
