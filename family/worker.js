@@ -19,25 +19,36 @@ async function save(env, state) {
   await env.FAMILY_KV.put("state", JSON.stringify(state));
 }
 
-// Rule: checked items are deleted at next day's morning update.
-// Implemented lazily: on read, if Beijing time >= 07:10, purge items
-// checked before today (Beijing date). Unchecked items stay untouched.
-async function loadPurged(env) {
-  const state = await load(env);
+// Rule (Huang, 2026-12-16): anything checked before the 07:10 morning
+// update disappears at that update, whether checked before midnight or
+// between 00:00-07:10. The 18:30 update never deletes checked items.
+// mode="morning" (07:10 generation): delete every checked item.
+// Otherwise (evening generation / edit-page reads): lazily delete only
+// items checked before the most recent 07:10 Beijing boundary, so items
+// checked after 07:10 stay visible until next morning. Unchecked stay.
+function lastMorningCutoffMs() {
   const now = bjNow();
   const mins = now.getHours() * 60 + now.getMinutes();
-  if (mins >= 7 * 60 + 10) {
-    const today = bjDateStr(now);
-    let changed = false;
-    for (const s of SECTIONS) {
-      const before = state.sections[s].length;
-      state.sections[s] = state.sections[s].filter(
-        (it) => !(it.done && it.checkedAt && it.checkedAt.slice(0, 10) < today)
-      );
-      if (state.sections[s].length !== before) changed = true;
-    }
-    if (changed) await save(env, state);
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (mins < 7 * 60 + 10) d.setDate(d.getDate() - 1);
+  // Beijing 07:10 on that date, as UTC epoch ms (UTC+8, no DST).
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 7, 10) - 8 * 3600 * 1000;
+}
+async function loadPurged(env, mode) {
+  const state = await load(env);
+  const cutoff = lastMorningCutoffMs();
+  let changed = false;
+  for (const s of SECTIONS) {
+    const before = state.sections[s].length;
+    state.sections[s] = state.sections[s].filter((it) => {
+      if (!it.done) return true;
+      if (mode === "morning") return false;
+      const checkedMs = it.checkedAt ? Date.parse(it.checkedAt) : NaN;
+      return !(checkedMs < cutoff);
+    });
+    if (state.sections[s].length !== before) changed = true;
   }
+  if (changed) await save(env, state);
   return state;
 }
 
@@ -74,7 +85,7 @@ font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#f
 </style></head><body><div class="wrap">
 <h1>家庭留言</h1>
 <div class="tip">点自己的名字下面打字，每条写短一点（约10个字），一行一条。<br>
-做完了点左边方格打勾，第二天看板更新时自动删除；没勾的会一直留着。</div>
+做完了点左边方格打勾，早上7:10看板更新时自动删除；没勾的会一直留着。</div>
 <div id="app">加载中…</div><div id="msg"></div></div>
 <button id="save">保存提交</button>
 <script>
@@ -157,7 +168,7 @@ export default {
       });
     }
     if (path === "/data.json") {
-      return json(await loadPurged(env));
+      return json(await loadPurged(env, url.searchParams.get("mode")));
     }
     if (path === editBase || path === editBase + "/") {
       return new Response(PAGE, {
