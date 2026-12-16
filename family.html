@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家庭留言</title>
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f4f4f4;color:#111}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 110px}
+h1{font-size:24px;margin:8px 0 4px}.tip{color:#666;font-size:14px;margin-bottom:14px;line-height:1.5}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card h2{margin:0 0 10px;font-size:20px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.row input[type=checkbox]{width:26px;height:26px;flex:none}
+.row input[type=text]{flex:1;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px;min-width:0}
+.row input[type=text].done{color:#999;text-decoration:line-through}
+.card textarea{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px;min-height:64px;font-family:inherit}
+.time{font-size:12px;color:#999;flex:none;width:74px;text-align:right}
+#save{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;width:min(92vw,560px);
+font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#fff}
+#msg{text-align:center;color:#0a7d2c;font-size:15px;margin-top:8px;min-height:20px}
+</style></head><body><div class="wrap">
+<h1>家庭留言</h1>
+<div class="tip">点自己的名字下面打字，每条写短一点（约10个字），一行一条。<br>
+做完了点左边方格打勾，第二天看板更新时自动删除；没勾的会一直留着。</div>
+<div id="app">加载中…</div><div id="msg"></div></div>
+<button id="save">保存提交</button>
+<script>
+const NAMES={ba:"爸",ma:"妈",jie:"姐",di:"弟",family:"家庭事项"};
+const LIMITS={ba:5,ma:5,jie:5,di:5,family:8};
+let state=null;
+function fmtTime(iso){if(!iso)return"";const d=new Date(iso);const now=new Date();
+ const p=n=>String(n).padStart(2,"0");
+ const same=d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();
+ return same?p(d.getHours())+":"+p(d.getMinutes()):(d.getMonth()+1)+"."+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes());}
+const API="https://family-board.leon6675.workers.dev/f-"+location.hash.slice(1);
+async function load(){
+ try{const r=await fetch(API+"/data");state=await r.json();render();}catch(e){document.getElementById("app").textContent="加载失败：连不上后台，请检查网络后刷新。";}}
+function render(){
+ const app=document.getElementById("app");app.innerHTML="";
+ for(const s of Object.keys(NAMES)){
+  if(s==="family"){
+   for(const [key,title,ph] of [["menu","今日菜单","如：排骨汤+青菜，姐晚归留饭（1-2行）"],["reminder","明天提醒","如：姐带饭卡卷子，弟带伞（可多条，一行一条）"]]){
+    const c=document.createElement("div");c.className="card";
+    c.innerHTML="<h2>"+title+"</h2>";
+    const ta=document.createElement("textarea");ta.id="ta-"+key;ta.placeholder=ph;ta.maxLength=120;
+    ta.value=state[key]||"";c.appendChild(ta);app.appendChild(c);
+   }
+  }
+  const card=document.createElement("div");card.className="card";
+  card.innerHTML="<h2>"+NAMES[s]+"</h2>";
+  const items=state.sections[s]||[];
+  for(let i=0;i<LIMITS[s];i++){
+   const it=items[i]||{text:"",done:false};
+   const row=document.createElement("div");row.className="row";
+   row.innerHTML='<input type="checkbox" '+(it.done?"checked":"")+'>'+
+     '<input type="text" maxlength="30" placeholder="写一条短留言" value="">'+
+     '<span class="time">'+fmtTime(it.createdAt)+'</span>';
+   const txt=row.querySelector('input[type=text]');txt.value=it.text||"";
+   if(it.done)txt.classList.add("done");
+   const cb=row.querySelector('input[type=checkbox]');
+   cb.onchange=()=>txt.classList.toggle("done",cb.checked);
+   row.dataset.section=s;card.appendChild(row);
+  }
+  app.appendChild(card);
+ }
+}
+document.getElementById("save").onclick=async()=>{
+ const out={sections:{},menu:document.getElementById("ta-menu").value.trim(),reminder:document.getElementById("ta-reminder").value.trim()};
+ for(const s of Object.keys(NAMES))out.sections[s]=[];
+ document.querySelectorAll(".row").forEach(row=>{
+  const text=row.querySelector('input[type=text]').value.trim();
+  const done=row.querySelector('input[type=checkbox]').checked;
+  if(text)out.sections[row.dataset.section].push({text,done});
+ });
+ let r;try{r=await fetch(API+"/save",{method:"POST",
+  headers:{"content-type":"application/json"},body:JSON.stringify(out)});}catch(e){document.getElementById("msg").textContent="保存失败：连不上后台，请检查网络后重试";return;}
+ const d=await r.json();
+ document.getElementById("msg").textContent=r.ok?"已保存，明早/今晚看板更新后上屏":"保存失败，请重试";
+ if(r.ok){state=d.state;render();}
+ window.scrollTo(0,0);
+};
+load();
+</script></body></html>

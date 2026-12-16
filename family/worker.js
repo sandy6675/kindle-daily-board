@@ -1,7 +1,7 @@
 // Family message board Worker: edit page + KV storage + board.png serving.
 // TOKEN is injected as a binding (plain_text) at deploy time; not in source.
 const SECTIONS = ["ba", "ma", "jie", "di", "family"];
-const LIMITS = { ba: 4, ma: 4, jie: 4, di: 4, family: 8 };
+const LIMITS = { ba: 5, ma: 5, jie: 5, di: 5, family: 8 };
 
 function bjNow() {
   return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Shanghai" }));
@@ -12,21 +12,21 @@ function bjDateStr(d) {
 
 async function load(env) {
   const raw = await env.FAMILY_KV.get("state");
-  if (raw) { try { return JSON.parse(raw); } catch (e) {} }
-  return { sections: { ba: [], ma: [], jie: [], di: [], family: [] }, updated: {} };
+  if (raw) { try { const st = JSON.parse(raw); if (st.menu == null) st.menu = ""; if (st.reminder == null) st.reminder = ""; return st; } catch (e) {} }
+  return { sections: { ba: [], ma: [], jie: [], di: [], family: [] }, updated: {}, menu: "", reminder: "" };
 }
 async function save(env, state) {
   await env.FAMILY_KV.put("state", JSON.stringify(state));
 }
 
 // Rule: checked items are deleted at next day's morning update.
-// Implemented lazily: on read, if Beijing time >= 06:12, purge items
+// Implemented lazily: on read, if Beijing time >= 07:10, purge items
 // checked before today (Beijing date). Unchecked items stay untouched.
 async function loadPurged(env) {
   const state = await load(env);
   const now = bjNow();
   const mins = now.getHours() * 60 + now.getMinutes();
-  if (mins >= 6 * 60 + 12) {
+  if (mins >= 7 * 60 + 10) {
     const today = bjDateStr(now);
     let changed = false;
     for (const s of SECTIONS) {
@@ -41,10 +41,15 @@ async function loadPurged(env) {
   return state;
 }
 
+const CORS = {
+  "access-control-allow-origin": "https://sandy6675.github.io",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS },
   });
 }
 
@@ -61,6 +66,7 @@ h1{font-size:24px;margin:8px 0 4px}.tip{color:#666;font-size:14px;margin-bottom:
 .row input[type=checkbox]{width:26px;height:26px;flex:none}
 .row input[type=text]{flex:1;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px;min-width:0}
 .row input[type=text].done{color:#999;text-decoration:line-through}
+.card textarea{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px;min-height:64px;font-family:inherit}
 .time{font-size:12px;color:#999;flex:none;width:74px;text-align:right}
 #save{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;width:min(92vw,560px);
 font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#fff}
@@ -73,7 +79,7 @@ font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#f
 <button id="save">保存提交</button>
 <script>
 const NAMES={ba:"爸",ma:"妈",jie:"姐",di:"弟",family:"家庭事项"};
-const LIMITS={ba:4,ma:4,jie:4,di:4,family:8};
+const LIMITS={ba:5,ma:5,jie:5,di:5,family:8};
 let state=null;
 function fmtTime(iso){if(!iso)return"";const d=new Date(iso);const now=new Date();
  const p=n=>String(n).padStart(2,"0");
@@ -84,6 +90,14 @@ async function load(){
 function render(){
  const app=document.getElementById("app");app.innerHTML="";
  for(const s of Object.keys(NAMES)){
+  if(s==="family"){
+   for(const [key,title,ph] of [["menu","今日菜单","如：排骨汤+青菜，姐晚归留饭（1-2行）"],["reminder","明天提醒","如：姐带饭卡卷子，弟带伞（可多条，一行一条）"]]){
+    const c=document.createElement("div");c.className="card";
+    c.innerHTML="<h2>"+title+"</h2>";
+    const ta=document.createElement("textarea");ta.id="ta-"+key;ta.placeholder=ph;ta.maxLength=120;
+    ta.value=state[key]||"";c.appendChild(ta);app.appendChild(c);
+   }
+  }
   const card=document.createElement("div");card.className="card";
   card.innerHTML="<h2>"+NAMES[s]+"</h2>";
   const items=state.sections[s]||[];
@@ -103,7 +117,7 @@ function render(){
  }
 }
 document.getElementById("save").onclick=async()=>{
- const out={sections:{}};
+ const out={sections:{},menu:document.getElementById("ta-menu").value.trim(),reminder:document.getElementById("ta-reminder").value.trim()};
  for(const s of Object.keys(NAMES))out.sections[s]=[];
  document.querySelectorAll(".row").forEach(row=>{
   const text=row.querySelector('input[type=text]').value.trim();
@@ -126,6 +140,10 @@ export default {
     const path = url.pathname;
     const token = env.TOKEN;
     const editBase = "/f-" + token;
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS });
+    }
 
     if (path === "/board.png") {
       const buf = await env.FAMILY_KV.get("board_png", "arrayBuffer");
@@ -150,7 +168,7 @@ export default {
       if (!body || !body.sections) return json({ error: "bad body" }, 400);
       const old = await loadPurged(env);
       const nowIso = new Date().toISOString();
-      const state = { sections: {}, updated: old.updated || {} };
+      const state = { sections: {}, updated: old.updated || {}, menu: typeof body.menu === "string" ? body.menu.trim().slice(0, 120) : (old.menu || ""), reminder: typeof body.reminder === "string" ? body.reminder.trim().slice(0, 120) : (old.reminder || "") };
       for (const s of SECTIONS) {
         const incoming = Array.isArray(body.sections[s]) ? body.sections[s].slice(0, LIMITS[s]) : [];
         const oldItems = old.sections[s] || [];
