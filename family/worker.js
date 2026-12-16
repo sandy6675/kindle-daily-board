@@ -1,0 +1,186 @@
+// Family message board Worker: edit page + KV storage + board.png serving.
+// TOKEN is injected as a binding (plain_text) at deploy time; not in source.
+const SECTIONS = ["ba", "ma", "jie", "di", "family"];
+const LIMITS = { ba: 4, ma: 4, jie: 4, di: 4, family: 8 };
+
+function bjNow() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Shanghai" }));
+}
+function bjDateStr(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+async function load(env) {
+  const raw = await env.FAMILY_KV.get("state");
+  if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+  return { sections: { ba: [], ma: [], jie: [], di: [], family: [] }, updated: {} };
+}
+async function save(env, state) {
+  await env.FAMILY_KV.put("state", JSON.stringify(state));
+}
+
+// Rule: checked items are deleted at next day's morning update.
+// Implemented lazily: on read, if Beijing time >= 06:12, purge items
+// checked before today (Beijing date). Unchecked items stay untouched.
+async function loadPurged(env) {
+  const state = await load(env);
+  const now = bjNow();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (mins >= 6 * 60 + 12) {
+    const today = bjDateStr(now);
+    let changed = false;
+    for (const s of SECTIONS) {
+      const before = state.sections[s].length;
+      state.sections[s] = state.sections[s].filter(
+        (it) => !(it.done && it.checkedAt && it.checkedAt.slice(0, 10) < today)
+      );
+      if (state.sections[s].length !== before) changed = true;
+    }
+    if (changed) await save(env, state);
+  }
+  return state;
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+const PAGE = `<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>家庭留言</title>
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f4f4f4;color:#111}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 110px}
+h1{font-size:24px;margin:8px 0 4px}.tip{color:#666;font-size:14px;margin-bottom:14px;line-height:1.5}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card h2{margin:0 0 10px;font-size:20px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.row input[type=checkbox]{width:26px;height:26px;flex:none}
+.row input[type=text]{flex:1;font-size:17px;padding:10px;border:1px solid #ccc;border-radius:10px;min-width:0}
+.row input[type=text].done{color:#999;text-decoration:line-through}
+.time{font-size:12px;color:#999;flex:none;width:74px;text-align:right}
+#save{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;width:min(92vw,560px);
+font-size:20px;padding:16px;border:0;border-radius:14px;background:#111;color:#fff}
+#msg{text-align:center;color:#0a7d2c;font-size:15px;margin-top:8px;min-height:20px}
+</style></head><body><div class="wrap">
+<h1>家庭留言</h1>
+<div class="tip">点自己的名字下面打字，每条写短一点（约13个字），一行一条。<br>
+做完了点左边方格打勾，第二天看板更新时自动删除；没勾的会一直留着。</div>
+<div id="app">加载中…</div><div id="msg"></div></div>
+<button id="save">保存提交</button>
+<script>
+const NAMES={ba:"爸",ma:"妈",jie:"姐",di:"弟（爸代写）",family:"家庭事项"};
+const LIMITS={ba:4,ma:4,jie:4,di:4,family:8};
+let state=null;
+function fmtTime(iso){if(!iso)return"";const d=new Date(iso);const now=new Date();
+ const p=n=>String(n).padStart(2,"0");
+ const same=d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();
+ return same?p(d.getHours())+":"+p(d.getMinutes()):(d.getMonth()+1)+"."+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes());}
+async function load(){
+ const r=await fetch(location.pathname+"/data");state=await r.json();render();}
+function render(){
+ const app=document.getElementById("app");app.innerHTML="";
+ for(const s of Object.keys(NAMES)){
+  const card=document.createElement("div");card.className="card";
+  card.innerHTML="<h2>"+NAMES[s]+"</h2>";
+  const items=state.sections[s]||[];
+  for(let i=0;i<LIMITS[s];i++){
+   const it=items[i]||{text:"",done:false};
+   const row=document.createElement("div");row.className="row";
+   row.innerHTML='<input type="checkbox" '+(it.done?"checked":"")+'>'+
+     '<input type="text" maxlength="30" placeholder="写一条短留言" value="">'+
+     '<span class="time">'+fmtTime(it.createdAt)+'</span>';
+   const txt=row.querySelector('input[type=text]');txt.value=it.text||"";
+   if(it.done)txt.classList.add("done");
+   const cb=row.querySelector('input[type=checkbox]');
+   cb.onchange=()=>txt.classList.toggle("done",cb.checked);
+   row.dataset.section=s;card.appendChild(row);
+  }
+  app.appendChild(card);
+ }
+}
+document.getElementById("save").onclick=async()=>{
+ const out={sections:{}};
+ for(const s of Object.keys(NAMES))out.sections[s]=[];
+ document.querySelectorAll(".row").forEach(row=>{
+  const text=row.querySelector('input[type=text]').value.trim();
+  const done=row.querySelector('input[type=checkbox]').checked;
+  if(text)out.sections[row.dataset.section].push({text,done});
+ });
+ const r=await fetch(location.pathname+"/save",{method:"POST",
+  headers:{"content-type":"application/json"},body:JSON.stringify(out)});
+ const d=await r.json();
+ document.getElementById("msg").textContent=r.ok?"已保存，明早/今晚看板更新后上屏":"保存失败，请重试";
+ if(r.ok){state=d.state;render();}
+ window.scrollTo(0,0);
+};
+load();
+</script></body></html>`;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const token = env.TOKEN;
+    const editBase = "/f-" + token;
+
+    if (path === "/board.png") {
+      const buf = await env.FAMILY_KV.get("board_png", "arrayBuffer");
+      if (!buf) return new Response("not generated yet", { status: 404 });
+      return new Response(buf, {
+        headers: { "content-type": "image/png", "cache-control": "no-store" },
+      });
+    }
+    if (path === "/data.json") {
+      return json(await loadPurged(env));
+    }
+    if (path === editBase || path === editBase + "/") {
+      return new Response(PAGE, {
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+    if (path === editBase + "/data") {
+      return json(await loadPurged(env));
+    }
+    if (path === editBase + "/save" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      if (!body || !body.sections) return json({ error: "bad body" }, 400);
+      const old = await loadPurged(env);
+      const nowIso = new Date().toISOString();
+      const state = { sections: {}, updated: old.updated || {} };
+      for (const s of SECTIONS) {
+        const incoming = Array.isArray(body.sections[s]) ? body.sections[s].slice(0, LIMITS[s]) : [];
+        const oldItems = old.sections[s] || [];
+        state.sections[s] = incoming
+          .filter((it) => it && typeof it.text === "string" && it.text.trim())
+          .map((it) => {
+            const text = it.text.trim().slice(0, 30);
+            const prev = oldItems.find((o) => o.text === text);
+            const done = !!it.done;
+            return {
+              text,
+              done,
+              createdAt: prev ? prev.createdAt : nowIso,
+              checkedAt: done ? (prev && prev.done && prev.checkedAt ? prev.checkedAt : nowIso) : null,
+            };
+          });
+        const changed = JSON.stringify(state.sections[s].map((x) => [x.text, x.done])) !==
+          JSON.stringify(oldItems.map((x) => [x.text, x.done]));
+        if (changed) state.updated[s] = nowIso;
+      }
+      await save(env, state);
+      return json({ ok: true, state });
+    }
+    if (path === editBase + "/upload-board" && request.method === "POST") {
+      const buf = await request.arrayBuffer();
+      if (!buf || buf.byteLength < 1000) return json({ error: "too small" }, 400);
+      await env.FAMILY_KV.put("board_png", buf);
+      await env.FAMILY_KV.put("board_png_at", new Date().toISOString());
+      return json({ ok: true, bytes: buf.byteLength });
+    }
+    return new Response("not found", { status: 404 });
+  },
+};
