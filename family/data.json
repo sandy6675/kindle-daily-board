@@ -1,58 +1,9 @@
 {
   "sections": {
-    "ba": [
-      {
-        "text": "下午收集资料找齐最新内容",
-        "done": false,
-        "createdAt": "2026-12-16T08:17:59.969Z",
-        "checkedAt": null
-      },
-      {
-        "text": "整理房间",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
-        "text": "整理书籍",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
-        "text": "找个人证件",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
-        "text": "汽车加机油",
-        "done": false,
-        "createdAt": "2026-12-16T08:17:59.969Z",
-        "checkedAt": null
-      }
-    ],
+    "ba": [],
     "ma": [
       {
-        "text": "有空记得拿快递尾号8888",
-        "done": false,
-        "createdAt": "2026-12-16T08:17:59.969Z",
-        "checkedAt": null
-      },
-      {
-        "text": "留好汤在锅",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
         "text": "记得收拾厨房",
-        "done": false,
-        "createdAt": "2026-12-16T02:49:17.806Z",
-        "checkedAt": null
-      },
-      {
-        "text": "给姐姐留的零食",
         "done": false,
         "createdAt": "2026-12-16T02:49:17.806Z",
         "checkedAt": null
@@ -60,56 +11,13 @@
     ],
     "jie": [
       {
-        "text": "准备明天考试",
-        "done": false,
-        "createdAt": "2026-12-16T02:43:56.614Z",
-        "checkedAt": null
-      },
-      {
-        "text": "饭卡要充值",
-        "done": false,
-        "createdAt": "2026-12-16T02:43:56.614Z",
-        "checkedAt": null
-      },
-      {
         "text": "别动我零食",
         "done": false,
         "createdAt": "2026-12-16T02:49:17.806Z",
         "checkedAt": null
-      },
-      {
-        "text": "带作业",
-        "done": false,
-        "createdAt": "2026-12-16T05:51:58.650Z",
-        "checkedAt": null
       }
     ],
-    "di": [
-      {
-        "text": "小练这84、85",
-        "done": false,
-        "createdAt": "2026-12-16T09:43:27.305Z",
-        "checkedAt": null
-      },
-      {
-        "text": "预习园地八",
-        "done": false,
-        "createdAt": "2026-12-16T09:43:27.305Z",
-        "checkedAt": null
-      },
-      {
-        "text": "阅读童年P21-30",
-        "done": false,
-        "createdAt": "2026-12-16T09:43:27.305Z",
-        "checkedAt": null
-      },
-      {
-        "text": "背文言文五六",
-        "done": false,
-        "createdAt": "2026-12-16T09:43:27.305Z",
-        "checkedAt": null
-      }
-    ],
+    "di": [],
     "family": [
       {
         "text": "周末集体大扫除",
@@ -144,11 +52,11 @@
     ]
   },
   "updated": {
-    "ba": "2026-12-16T08:17:59.969Z",
-    "di": "2026-12-16T09:43:27.305Z",
+    "ba": "2026-12-16T14:26:18.808Z",
+    "di": "2026-12-16T14:26:18.808Z",
     "family": "2026-12-16T08:17:59.969Z",
-    "ma": "2026-12-16T08:17:59.969Z",
-    "jie": "2026-12-16T07:58:09.653Z"
+    "ma": "2026-12-16T14:26:18.808Z",
+    "jie": "2026-12-16T14:26:18.808Z"
   },
   "menu": "鸡汤+五彩颗粒饭+青菜",
   "reminder": "降温多穿衣服，记得带伞"
