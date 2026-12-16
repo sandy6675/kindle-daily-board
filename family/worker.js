@@ -85,8 +85,11 @@ function fmtTime(iso){if(!iso)return"";const d=new Date(iso);const now=new Date(
  const p=n=>String(n).padStart(2,"0");
  const same=d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();
  return same?p(d.getHours())+":"+p(d.getMinutes()):(d.getMonth()+1)+"."+d.getDate()+" "+p(d.getHours())+":"+p(d.getMinutes());}
+async function fetchT(url,opt){const c=new AbortController();const id=setTimeout(()=>c.abort(),10000);
+ try{return await fetch(url,{...opt,signal:c.signal});}finally{clearTimeout(id);}}
 async function load(){
- const r=await fetch(location.pathname+"/data");state=await r.json();render();}
+ for(let i=0;i<2;i++){try{const r=await fetchT(location.pathname+"/data");if(!r.ok)throw new Error("HTTP "+r.status);state=await r.json();render();return;}
+ catch(e){if(i===1)document.getElementById("app").textContent="加载失败：连不上后台，请检查网络/VPN 后刷新。";}}}
 function render(){
  const app=document.getElementById("app");app.innerHTML="";
  for(const s of Object.keys(NAMES)){
@@ -117,6 +120,7 @@ function render(){
  }
 }
 document.getElementById("save").onclick=async()=>{
+ if(!state){document.getElementById("msg").textContent="还没加载成功，不能保存，请先刷新页面";return;}
  const out={sections:{},menu:document.getElementById("ta-menu").value.trim(),reminder:document.getElementById("ta-reminder").value.trim()};
  for(const s of Object.keys(NAMES))out.sections[s]=[];
  document.querySelectorAll(".row").forEach(row=>{
@@ -124,10 +128,10 @@ document.getElementById("save").onclick=async()=>{
   const done=row.querySelector('input[type=checkbox]').checked;
   if(text)out.sections[row.dataset.section].push({text,done});
  });
- const r=await fetch(location.pathname+"/save",{method:"POST",
-  headers:{"content-type":"application/json"},body:JSON.stringify(out)});
- const d=await r.json();
- document.getElementById("msg").textContent=r.ok?"已保存，明早/今晚看板更新后上屏":"保存失败，请重试";
+ let r,d;for(let i=0;i<2;i++){try{r=await fetchT(location.pathname+"/save",{method:"POST",
+  headers:{"content-type":"text/plain"},body:JSON.stringify(out)});d=await r.json();break;}
+  catch(e){if(i===1){document.getElementById("msg").textContent="保存失败：连不上后台，开 VPN 后再点保存，你写的内容还在页面上";window.scrollTo(0,0);return;}}}
+ document.getElementById("msg").textContent=r.ok?"已保存，明早/今晚看板更新后上屏":"保存失败（HTTP "+r.status+"），请重试";
  if(r.ok){state=d.state;render();}
  window.scrollTo(0,0);
 };
