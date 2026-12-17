@@ -399,7 +399,17 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     epoch = _date(2026, 12, 12)
     day_no = (now.date() - epoch).days
     def cohort(d):
-        return [tips[(2 * d + i) % len(tips)] for i in range(2)]
+        # A cohort is fixed by its position in the pool: day d learns
+        # tips[2d] and tips[2d+1]. Never wrap around with modulo:
+        # phrases appended to the end of the pool (the daily briefing
+        # additions) would otherwise surface early as reviews of
+        # pre-epoch days (e.g. labelled 7天前 before ever being new),
+        # and every append would shift the wrapped cohorts. Days
+        # before the epoch have no cohort, and a cohort past the end
+        # of the pool is simply not scheduled yet.
+        if d < 0:
+            return []
+        return tips[2 * d:2 * d + 2]
     chosen = [('新学', item) for item in cohort(day_no)]
     for gap, label in [(1, '昨天'), (3, '3天前'),
                        (7, '7天前'), (15, '15天前'),
