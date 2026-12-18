@@ -333,5 +333,15 @@
   "phrase": "cite sb as saying",
   "meaning": "援引某人的话说（新闻高频）",
   "example": "Interfax cited Kremlin spokesman Dmitry Peskov as saying the truces will include the Black Sea."
+ },
+ {
+  "phrase": "adopt a resolution",
+  "meaning": "通过一项决议",
+  "example": "The Security Council adopted a resolution on Lebanon."
+ },
+ {
+  "phrase": "identify flaws",
+  "meaning": "指出缺陷；发现漏洞",
+  "example": "The inquiry identified flaws in the firearms licensing process."
  }
 ]
