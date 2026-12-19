@@ -117,6 +117,31 @@ def fetch_news(now: datetime) -> tuple[list[dict], list[dict]]:
         item['is_ai'] = item['category'] == 'tech' or bool(AI_RE.search(item['title'] + ' ' + item['summary']))
     return selected[:5], errors
 
+def apply_pinned_headline(news: list[dict], local_now: datetime) -> list[dict]:
+    """Pin data/headline.json first on its show_on local date only.
+
+    Huang can pin a headline the RSS pools would miss (e.g. a Reuters
+    business story, since the Reuters source only searches /world).
+    Total stays five: the last WORLD story is dropped, the AI story kept.
+    On any other date, or if the file is missing/invalid, news is unchanged.
+    """
+    try:
+        data = json.loads((ROOT / 'data' / 'headline.json').read_text(encoding='utf-8'))
+    except Exception:
+        return news
+    if data.get('show_on') != local_now.strftime('%Y-%m-%d') or not data.get('title'):
+        return news
+    pinned = {'title': data['title'], 'summary': '', 'link': data.get('link', ''),
+              'source': data.get('source', 'Reuters'), 'category': 'world',
+              'published': '', 'is_ai': False, 'pinned': True}
+    rest = [x for x in news if x['title'].lower() != pinned['title'].lower()]
+    if len(rest) >= 5:
+        world_idx = [i for i, x in enumerate(rest) if x['category'] == 'world']
+        if world_idx:
+            rest.pop(world_idx[-1])
+    return ([pinned] + rest)[:5]
+
+
 
 def _fetch_weather_live() -> dict:
     lat, lon = CFG['weather']['lat'], CFG['weather']['lon']
@@ -478,6 +503,7 @@ def main():
     local_now = now.astimezone(TZ)
     weather = fetch_weather()
     news, feed_errors = fetch_news(now)
+    news = apply_pinned_headline(news, local_now)
     image = build_image(news, weather, local_now)
     out = ROOT / 'board.png'
     image.save(out, format='PNG', optimize=True)
