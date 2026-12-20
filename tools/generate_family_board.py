@@ -169,6 +169,23 @@ WARM = [
 "人不是容器，人是导管。《哥伦比亚的倒影》木心",
 "那浮氽的盌，随之而去的是我的童年。《哥伦比亚的倒影》木心",
 "这种事以后多着呢。《哥伦比亚的倒影》木心",
+# Wang Xiaobo, second batch (2026-12-20, Huang named both books; shelf:
+# complete-works vol.7 Chenmo de Duoshushu, vol.8 Wode Jingshen Jiayuan).
+# Verbatim clauses checked against essay texts: preface + Chenmo de
+# Duoshushu + Siwei de Lequ + Kexue de Meihao; Wode Jingshen Jiayuan +
+# Huaiyi Sanbuqu xu + Wo Weishenme Yao Xiezuo. Mild/family-suitable only.
+"明白些道理，遇见些有趣的事。《沉默的大多数》王小波",
+"开口是银，沉默是金。《沉默的大多数》王小波",
+"有趣是有道理而且新奇。《沉默的大多数》王小波",
+"把有趣的书换上无趣的皮。《沉默的大多数》王小波",
+"科学是个不断学习的过程。《沉默的大多数》王小波",
+"人要爱平等、爱自由。《沉默的大多数》王小波",
+"十三岁的孩子也可以有一片精神家园。《我的精神家园》王小波",
+"千万丈的大厦总要有片奠基石。《我的精神家园》王小波",
+"篱笆上开满了紫色的牵牛花。《我的精神家园》王小波",
+"有趣是一个开放的空间。《我的精神家园》王小波",
+"凡人都喜欢有趣。《我的精神家园》王小波",
+"因为那座山峰在那里。《我的精神家园》王小波",
 
 ]
 def warm_for_day(day):
