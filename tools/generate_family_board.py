@@ -156,6 +156,19 @@ WARM = [
 "接天莲叶无穷碧，映日荷花别样红。《晓出净慈寺》杨万里",
 "山不厌高，海不厌深。《短歌行》曹操",
 "时间分岔，通向无数的将来。《小径分岔的花园》博尔赫斯",
+# Wang Xiaobo / Mu Xin verbatim quotes (shelf titles only, verified 2026-12-20
+# against published excerpts / reader transcriptions; clauses excerpted from
+# longer sentences keep the original wording)
+"人有兄长是好的。《我的精神家园》王小波",
+"井底之蛙也拥有一片天空。《我的精神家园》王小波",
+"最初的爱好无可替代。《我的精神家园》王小波",
+"用一片童心来思考问题。《我的精神家园》王小波",
+"其实每一本书都应该有趣。《青铜时代》王小波",
+"文字是用来读，用来听，不是用来看的。《青铜时代》王小波",
+"他还应该拥有诗意的世界。《青铜时代》王小波",
+"人不是容器，人是导管。《哥伦比亚的倒影》木心",
+"那浮氽的盌，随之而去的是我的童年。《哥伦比亚的倒影》木心",
+"这种事以后多着呢。《哥伦比亚的倒影》木心",
 
 ]
 def warm_for_day(day):
