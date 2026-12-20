@@ -54,8 +54,6 @@ WARM = [
 "习惯是人生的主宰。《培根随笔》培根",
 "顺境时谨慎，逆境时坚韧。《培根随笔》培根",
 "认识自己，是智慧的开始。《申辩篇》柏拉图",
-"生活的目的，是生活本身。《随笔集》蒙田",
-"人是自己幸福的工匠。《随笔集》蒙田",
 "凡不能毁灭我的，使我更强。《偶像的黄昏》尼采",
 "不曾起舞的日子，是辜负生命。《查拉图斯特拉》尼采",
 "人可以被毁灭，不能被打败。《老人与海》海明威",
@@ -186,6 +184,44 @@ WARM = [
 "有趣是一个开放的空间。《我的精神家园》王小波",
 "凡人都喜欢有趣。《我的精神家园》王小波",
 "因为那座山峰在那里。《我的精神家园》王小波",
+# Astafyev / Pushkin / Tolstoy / Montaigne (2026-12-20, Huang named them).
+# Shelf: Yu Wang + Shuhao (Lixiangguo 2017; Yu Wang is a 9-translator
+# volume, these pieces Xiao Zhang, not Xia Zhongyi), Pushkin 3 vols
+# (Onegin = Zhiliang, same as shelf; poems Ge Baoquan, shelf shixuan
+# edition unconfirmed), Tolstoy 4 vols (checked Liu Liaoyi / Li Gang /
+# Zhou Yang-Xie Sutai / Fangxin, shelf editions unconfirmed), Montaigne
+# Liu Yifei selection (no text online; checked Liang Zongdai / Ma Zhencheng).
+# Verbatim clauses from published excerpts / full texts; display full stop
+# added where the clause originally ran on. Long Tolstoy lines drop the
+# author name via fit_warm. Captain's Daughter motto skipped: Feng Chun
+# wording unverified online.
+"鲍耶是个劳动者，非常驯顺的勤劳者。《鱼王》阿斯塔菲耶夫",
+"鲍耶宠爱孩子。《鱼王》阿斯塔菲耶夫",
+"河底像缀上了点点金色的繁星。《鱼王》阿斯塔菲耶夫",
+"一滴椭圆形的露珠，饱满凝重。《鱼王》阿斯塔菲耶夫",
+"让天下万物各得其所。《鱼王》阿斯塔菲耶夫",
+"循着一个树号走向另一个树号。《树号》阿斯塔菲耶夫",
+"碧空清澄。青山隐隐。《树号》阿斯塔菲耶夫",
+"玉露铺满大地，夜空的群星更大更亮。《树号》阿斯塔菲耶夫",
+"蔚蓝的天空下，一片蔚蓝的田野。《树号》阿斯塔菲耶夫",
+"田地恬静，向信赖的心敞开。《树号》阿斯塔菲耶夫",
+"心儿永远向往着未来。《假如生活欺骗了你》普希金",
+"让一只小鸟恢复了自由。《小鸟》普希金",
+"严寒和太阳，真是多么美好的日子！《冬天的早晨》普希金",
+"再见吧，自由奔放的大海！《致大海》普希金",
+"大自然面带明丽的笑容。《叶甫盖尼·奥涅金》普希金",
+"找到点什么，哪怕一小点。《叶甫盖尼·奥涅金》普希金",
+"躺下——缩作一团，起来——抖擞一下。《战争与和平》托尔斯泰",
+"就是在城市里，春天依然是春天。《复活》托尔斯泰",
+"对善于等待的人，一切都来得恰当其时。《战争与和平》托尔斯泰",
+"雨天割草晴天收嘛！《安娜·卡列尼娜》托尔斯泰",
+"一切都在动，都在闪烁着光亮。《三死》托尔斯泰",
+"我所描画的就是我自己。《蒙田随笔》蒙田",
+"心灵愈充实愈敞开。《蒙田随笔》蒙田",
+"重要的莫过于激发孩子的渴求与热情。《蒙田随笔》蒙田",
+"我只要求做人明智，而不是博学雄辩。《蒙田随笔》蒙田",
+"最美丽的心灵是善于灵活适应的心灵。《蒙田随笔》蒙田",
+"记忆不强的人切勿学人撒谎。《蒙田随笔》蒙田",
 
 ]
 def warm_for_day(day):
