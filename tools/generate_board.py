@@ -26,6 +26,15 @@ SOURCES = [
     ('Bloomberg', 'https://feeds.bloomberg.com/politics/news.rss', 'world'),
     ('The New York Times', 'https://rss.nytimes.com/services/xml/rss/nyt/World.xml', 'world'),
     ('Financial Times', 'https://www.ft.com/world?format=rss', 'world'),
+    # Finance pool supplies the dedicated FINANCE headline (Huang, 2026-12-31:
+    # news is 3 WORLD + 1 FINANCE + 1 AI). Same publisher families as above.
+    ('BBC Business', 'https://feeds.bbci.co.uk/news/business/rss.xml', 'finance'),
+    ('Reuters Business', 'https://news.google.com/rss/search?q=when:36h+site:reuters.com/business&ceid=US:en&hl=en-US&gl=US', 'finance'),
+    ('Reuters Markets', 'https://news.google.com/rss/search?q=when:36h+site:reuters.com/markets&ceid=US:en&hl=en-US&gl=US', 'finance'),
+    ('The Guardian Business', 'https://www.theguardian.com/business/rss', 'finance'),
+    ('Bloomberg Markets', 'https://feeds.bloomberg.com/markets/news.rss', 'finance'),
+    ('Financial Times Companies', 'https://www.ft.com/companies?format=rss', 'finance'),
+    ('The New York Times Business', 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml', 'finance'),
     # Technology pool supplies the dedicated AI headline.
     ('BBC Technology', 'https://feeds.bbci.co.uk/news/technology/rss.xml', 'tech'),
     ('Reuters Technology', 'https://news.google.com/rss/search?q=when:36h+site:reuters.com/technology&ceid=US:en&hl=en-US&gl=US', 'tech'),
@@ -35,6 +44,9 @@ SOURCES = [
     ('Financial Times Technology', 'https://www.ft.com/technology?format=rss', 'tech'),
 ]
 AI_RE = re.compile(r'\b(ai|artificial intelligence|openai|chatgpt|claude|gemini|llm|machine learning|deep learning|robotics|nvidia|chipmaker|semiconductor)\b', re.I)
+# Google News site: searches (Reuters above) can surface off-section stories,
+# so the FINANCE pick prefers an explicit finance signal in title/summary.
+FINANCE_RE = re.compile(r'\b(market|markets|stock|stocks|shares|share price|wall street|dow|nasdaq|s&p|ftse|nikkei|hang seng|fed|federal reserve|central bank|interest rate|inflation|economy|economic|gdp|bank|banks|oil|gold|dollar|euro|yen|yuan|currency|earnings|profit|profits|revenue|trade|tariff|tariffs|investor|investors|bond|bonds|yield|yields|jobs report|unemployment|retail sales|consumer spending|housing|mortgage|ipo|merger|acquisition|antitrust|regulator|oil prices|gas prices)\b', re.I)
 
 
 def get(url: str, timeout: int = 20) -> bytes:
@@ -95,26 +107,41 @@ def fetch_news(now: datetime) -> tuple[list[dict], list[dict]]:
         seen.add(key)
         unique.append(item)
     world = [x for x in unique if x['category'] == 'world']
+    finance = [x for x in unique if x['category'] == 'finance']
     tech = [x for x in unique if x['category'] == 'tech']
     ai = [x for x in tech if AI_RE.search(x['title'] + ' ' + x['summary'])]
 
+    # Huang, 2026-12-31: 3 WORLD + 1 FINANCE + 1 AI, in that order.
     # Spread WORLD headlines across publishers first, so one busy feed cannot
     # occupy the whole section. Then fill remaining slots by recency.
     selected = []
     world_sources = list(dict.fromkeys(x['source'] for x in world))
     for source in world_sources:
         candidate = next((x for x in world if x['source'] == source and x not in selected), None)
-        if candidate and len(selected) < 4:
+        if candidate and len(selected) < 3:
             selected.append(candidate)
-    selected += [x for x in world if x not in selected][:4-len(selected)]
+    selected += [x for x in world if x not in selected][:3-len(selected)]
 
-    # One dedicated AI/technology story, preferably with an explicit AI signal.
+    # One dedicated FINANCE story, most recent with an explicit finance
+    # signal preferred (pools are already deduped across categories by
+    # normalized title above); any finance-pool story is the fallback.
+    finance_signal = [x for x in finance if FINANCE_RE.search(x['title'] + ' ' + x['summary'])]
+    selected += [x for x in (finance_signal or finance) if x not in selected][:1]
+
+    # One dedicated AI story, preferably with an explicit AI signal; a tech
+    # story without one is labelled AI/TECH, not AI (see build_image).
     ai_pick = (ai or tech)[:1]
     selected += [x for x in ai_pick if x not in selected]
+
+    # Fallback: if a pool came up empty, fill from the other pools. Labels
+    # stay truthful because they derive from each item's own category, and
+    # the stable sort below keeps WORLD before FINANCE before AI/TECH.
     if len(selected) < 5:
         selected += [x for x in unique if x not in selected][:5-len(selected)]
+    rank = {'world': 0, 'finance': 1, 'tech': 2}
+    selected.sort(key=lambda x: rank.get(x['category'], 3))
     for item in selected:
-        item['is_ai'] = item['category'] == 'tech' or bool(AI_RE.search(item['title'] + ' ' + item['summary']))
+        item['is_ai'] = bool(AI_RE.search(item['title'] + ' ' + item['summary']))
     return selected[:5], errors
 
 def apply_pinned_headline(news: list[dict], local_now: datetime) -> list[dict]:
@@ -122,7 +149,9 @@ def apply_pinned_headline(news: list[dict], local_now: datetime) -> list[dict]:
 
     Huang can pin a headline the RSS pools would miss (e.g. a Reuters
     business story, since the Reuters source only searches /world).
-    Total stays five: the last WORLD story is dropped, the AI story kept.
+    Total stays five: the last WORLD story is dropped, the FINANCE and AI
+    stories kept (3 WORLD + 1 FINANCE + 1 AI becomes pinned + 2 WORLD +
+    FINANCE + AI).
     On any other date, or if the file is missing/invalid, news is unchanged.
     """
     try:
@@ -338,9 +367,9 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
     # Remove the standalone board title and move the news section upward.
     draw.line((margin, 169, right, 169), fill=black, width=4)
 
-    # News section: four WORLD stories plus one AI story where available.
+    # News section: three WORLD, one FINANCE and one AI story where available.
     y = 196
-    section = '今日新闻 ／ WORLD + AI'
+    section = '今日新闻 ／ WORLD + FINANCE + AI'
     draw.text((margin, y), section, font=font(34, True), fill=black)
     y += 59
     if not news:
@@ -348,7 +377,8 @@ def build_image(news: list[dict], weather: dict, now: datetime) -> Image.Image:
         y += 42
     for idx, item in enumerate(news):
         source = item['source']
-        tag = 'WORLD' if item['category'] == 'world' else ('AI' if item.get('is_ai') else 'TECH')
+        tag = {'world': 'WORLD', 'finance': 'FINANCE'}.get(
+            item['category'], 'AI' if item.get('is_ai') else 'AI/TECH')
         label = f"{tag}  ·  {source}"
         draw.text((margin, y), label, font=font(20, True), fill=gray)
         y += 25
