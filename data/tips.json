@@ -463,5 +463,15 @@
   "phrase": "a matter of time",
   "meaning": "只是时间问题",
   "example": "Experts said news of other breaches at AI companies was a matter of time."
+ },
+ {
+  "phrase": "be barred from doing sth",
+  "meaning": "被禁止做某事",
+  "example": "Cars made with Chinese software could be barred from being sold in the US."
+ },
+ {
+  "phrase": "give sb the green light to do sth",
+  "meaning": "批准某人做某事；开绿灯",
+  "example": "The FCC gave Starcloud the green light to deploy 88,000 satellites."
  }
 ]
