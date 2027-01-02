@@ -10,7 +10,7 @@ before the 07:10 morning update is deleted at that update (mode=morning);
 the 18:30 update keeps checked items (mode=evening).
 """
 from __future__ import annotations
-import json, sys, urllib.request
+import json, os, sys, urllib.error, urllib.request
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -245,48 +245,200 @@ WEATHER_CN = {0:"晴",1:"晴间多云",2:"多云",3:"阴",45:"雾",48:"雾",51:"
  56:"冻雨",57:"冻雨",61:"小雨",63:"中雨",65:"大雨",66:"冻雨",67:"冻雨",71:"小雪",73:"中雪",
  75:"大雪",77:"雪",80:"阵雨",81:"阵雨",82:"暴雨",85:"阵雪",86:"阵雪",95:"雷阵雨",96:"雷阵雨",99:"雷阵雨"}
 
-def get_json(url):
+def get_json(url, headers=None, attempts=3):
     import subprocess, time
     last = None
-    for i in range(3):
+    for i in range(attempts):
         try:
             req = urllib.request.Request(url, headers={
-                "User-Agent": "FamilyBoard/1.0", "Accept-Encoding": "identity"})
+                "User-Agent": "FamilyBoard/1.0", "Accept-Encoding": "identity",
+                **(headers or {})})
             with urllib.request.urlopen(req, timeout=20) as r:
                 return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            last = e
+            # A 429 is an instruction to back off, not to retry harder or
+            # repeat the same request through curl. Let fetch_weather()
+            # move straight to the independent fallback source.
+            if e.code == 429:
+                raise
+            time.sleep(1 + i)
         except Exception as e:
             last = e
             time.sleep(1 + i)
     # curl fallback (workers.dev chunked responses can break urllib)
-    out = subprocess.run(["curl", "-sf", "--max-time", "20", url],
-                         capture_output=True, timeout=30)
+    cmd = ["curl", "-sf", "--max-time", "20"]
+    for key, value in (headers or {}).items():
+        cmd += ["-H", f"{key}: {value}"]
+    cmd.append(url)
+    out = subprocess.run(cmd, capture_output=True, timeout=30)
     if out.returncode == 0 and out.stdout:
         return json.loads(out.stdout.decode("utf-8"))
     raise last
 
-def fetch_weather():
+WEATHER_CACHE = Path(os.environ.get(
+    "FAMILY_BOARD_WEATHER_CACHE",
+    Path(__file__).resolve().with_name(".weather-cache.json")))
+
+def _wind_level(wind):
+    return (0 if wind < 1 else 1 if wind < 6 else 2 if wind < 12
+            else 3 if wind < 20 else 4 if wind < 29 else 5)
+
+def _rain_text(day, compact=False):
+    if day.get("rain_prob") is not None:
+        return f"降雨{round(day['rain_prob'])}%" if compact else f"降雨概率{round(day['rain_prob'])}%"
+    precip = day.get("precip_mm")
+    if precip is not None and precip > 0:
+        return f"降水{precip:g}mm" if compact else f"预计降水{precip:g}mm"
+    return ""
+
+def _format_weather(data, stale=False):
+    from datetime import date
+    today = datetime.now(TZ).date()
+    days = [d for d in data["days"] if date.fromisoformat(d["date"]) >= today]
+    if not days or days[0]["date"] != today.isoformat():
+        raise ValueError("weather forecast does not include today")
+    day = days[0]
+    rain = _rain_text(day)
+    if stale:
+        today_line = (f"袁州 {day['text']} {round(day['min'])}~{round(day['max'])}°C"
+                      + (f" {rain}" if rain else "") + "（昨日预报）")
+    else:
+        cur = data["current"]
+        today_line = (f"袁州 现在{round(cur['temp'])}° {day['text']} "
+                      f"{round(day['min'])}~{round(day['max'])}°C "
+                      f"湿度{round(cur['humidity'])}%"
+                      + (f" {rain}" if rain else "")
+                      + f" 风{_wind_level(cur['wind'])}级")
+    parts = []
+    for future in days[1:4]:
+        dt = date.fromisoformat(future["date"])
+        rain = _rain_text(future, compact=True)
+        parts.append(f"{dt.month}/{dt.day} {future['text']}"
+                     f"{round(future['min'])}~{round(future['max'])}°"
+                     + (f" {rain}" if rain else ""))
+    return today_line, " · ".join(parts)
+
+def _fetch_open_meteo():
     url = (f"https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}"
            "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m"
            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"
            "&timezone=Asia%2FShanghai&forecast_days=4")
     d = get_json(url)
-    cur, day = d["current"], d["daily"]
-    wind = cur["wind_speed_10m"]
-    level = 0 if wind < 1 else 1 if wind < 6 else 2 if wind < 12 else 3 if wind < 20 else 4 if wind < 29 else 5
-    today_line = (f"袁州 现在{round(cur['temperature_2m'])}° {WEATHER_CN.get(int(day['weather_code'][0]),'多云')} "
-            f"{round(day['temperature_2m_min'][0])}~{round(day['temperature_2m_max'][0])}°C "
-            f"湿度{round(cur['relative_humidity_2m'])}% "
-            f"降雨概率{round(day['precipitation_probability_max'][0] or 0)}% 风{level}级")
-    from datetime import date, timedelta
-    parts=[]
-    labels=["","",""]
-    for i in range(1,4):
-        dt=date.fromisoformat(day['time'][i])
-        lab=labels[i-1]+f"{dt.month}/{dt.day}"
-        parts.append(f"{lab} {WEATHER_CN.get(int(day['weather_code'][i]),'多云')}"
-                     f"{round(day['temperature_2m_min'][i])}~{round(day['temperature_2m_max'][i])}° "
-                     f"降雨{round(day['precipitation_probability_max'][i] or 0)}%")
-    return today_line, " · ".join(parts)
+    cur, daily = d["current"], d["daily"]
+    return {
+        "source": "Open-Meteo",
+        "fetched_at": datetime.now(TZ).isoformat(),
+        "current": {"temp": cur["temperature_2m"],
+                    "humidity": cur["relative_humidity_2m"],
+                    "wind": cur["wind_speed_10m"]},
+        "days": [{
+            "date": daily["time"][i],
+            "text": WEATHER_CN.get(int(daily["weather_code"][i]), "多云"),
+            "min": daily["temperature_2m_min"][i],
+            "max": daily["temperature_2m_max"][i],
+            "rain_prob": daily["precipitation_probability_max"][i],
+        } for i in range(len(daily["time"]))],
+    }
+
+def _met_symbol_text(symbol):
+    base = symbol.split("_")[0]
+    if "thunder" in base:
+        return "雷阵雨"
+    if "sleet" in base:
+        return "雨夹雪"
+    if "snow" in base:
+        return "雪"
+    if "heavyrain" in base:
+        return "大雨"
+    if "lightrain" in base or "drizzle" in base:
+        return "小雨"
+    if "rain" in base:
+        return "雨"
+    return {"clearsky": "晴", "fair": "晴间多云", "partlycloudy": "多云",
+            "cloudy": "阴", "fog": "雾"}.get(base, "多云")
+
+def _fetch_met_norway():
+    # Independent fallback for Open-Meteo 429s. MET Norway requires an
+    # identifying User-Agent; the public board repo is the contact point.
+    url = ("https://api.met.no/weatherapi/locationforecast/2.0/compact"
+           f"?lat={LAT:.4f}&lon={LON:.4f}")
+    d = get_json(url, headers={
+        "User-Agent": "FamilyBoard/1.0 (+https://github.com/sandy6675/kindle-daily-board)"})
+    series = d["properties"]["timeseries"]
+    if not series:
+        raise ValueError("MET Norway returned no forecast steps")
+    first = series[0]["data"]["instant"]["details"]
+    by_day = {}
+    for i, step in enumerate(series):
+        when = datetime.fromisoformat(step["time"].replace("Z", "+00:00")).astimezone(TZ)
+        details = step["data"]["instant"]["details"]
+        bucket = by_day.setdefault(when.date().isoformat(),
+                                   {"date": when.date().isoformat(), "temps": [],
+                                    "precip_mm": 0.0, "symbol": None, "symbol_hour": None})
+        bucket["temps"].append(details["air_temperature"])
+        next_1 = step["data"].get("next_1_hours") or {}
+        next_6 = step["data"].get("next_6_hours") or {}
+        spacing_hours = 1
+        if i + 1 < len(series):
+            following = datetime.fromisoformat(
+                series[i + 1]["time"].replace("Z", "+00:00")).astimezone(TZ)
+            spacing_hours = (following - when).total_seconds() / 3600
+        precip_step = next_6 if spacing_hours > 1 and next_6 else next_1
+        bucket["precip_mm"] += float(
+            (precip_step.get("details") or {}).get("precipitation_amount") or 0)
+        symbol = ((next_6.get("summary") or {}).get("symbol_code")
+                  or (next_1.get("summary") or {}).get("symbol_code"))
+        if symbol and (bucket["symbol_hour"] is None
+                       or abs(when.hour - 12) < abs(bucket["symbol_hour"] - 12)):
+            bucket["symbol"] = symbol
+            bucket["symbol_hour"] = when.hour
+    days = []
+    for date_text in sorted(by_day):
+        bucket = by_day[date_text]
+        days.append({"date": date_text,
+                     "text": _met_symbol_text(bucket["symbol"] or "cloudy"),
+                     "min": min(bucket["temps"]), "max": max(bucket["temps"]),
+                     "precip_mm": round(bucket["precip_mm"], 1)})
+    return {
+        "source": "MET Norway",
+        "fetched_at": datetime.now(TZ).isoformat(),
+        "current": {"temp": first["air_temperature"],
+                    "humidity": first["relative_humidity"],
+                    "wind": first["wind_speed"] * 3.6},
+        "days": days,
+    }
+
+def fetch_weather():
+    errors = []
+    for fetcher in (_fetch_open_meteo, _fetch_met_norway):
+        try:
+            data = fetcher()
+            lines = _format_weather(data)
+            try:
+                WEATHER_CACHE.write_text(json.dumps(data, ensure_ascii=False),
+                                         encoding="utf-8")
+            except Exception as e:
+                print(f"weather cache write failed: {e}", file=sys.stderr)
+            if data["source"] != "Open-Meteo":
+                print(f"weather source: {data['source']} (primary unavailable)",
+                      file=sys.stderr)
+            return lines
+        except Exception as e:
+            errors.append(f"{fetcher.__name__}: {e}")
+    # Last resort: yesterday's forecast still contains a forecast for
+    # today. Label it as such rather than presenting it as current.
+    try:
+        cached = json.loads(WEATHER_CACHE.read_text(encoding="utf-8"))
+        fetched = datetime.fromisoformat(cached["fetched_at"])
+        age_hours = (datetime.now(TZ) - fetched).total_seconds() / 3600
+        if age_hours <= 36:
+            print(f"weather sources failed ({'; '.join(errors)}); "
+                  f"using {age_hours:.1f}h-old cached forecast", file=sys.stderr)
+            return _format_weather(cached, stale=True)
+    except Exception as e:
+        errors.append(f"cache: {e}")
+    raise RuntimeError("; ".join(errors))
 
 def font(size, bold=False):
     return ImageFont.truetype(FONT_BOLD if bold else FONT_REG, size)
